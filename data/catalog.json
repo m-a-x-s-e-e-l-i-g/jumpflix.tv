@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"generatedAt": "2026-11-16T17:43:23.335Z",
+	"generatedAt": "2026-12-01T05:27:31.277Z",
 	"titles": [
 		{
 			"id": 1,
@@ -10667,6 +10667,82 @@
 				"Zen Shimada",
 				"Joe Scandrett",
 				"Dominic di Tommaso"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 338,
+			"slug": "al-dente-2026",
+			"type": "movie",
+			"title": "AL DENTE",
+			"url": "https://www.jumpflix.tv/movie/al-dente-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "28m",
+			"creators": [
+				"PASTAMOVES",
+				"Lorenzo d' Albertas",
+				"Nils Bätscher",
+				"Giorgio Bartolucci",
+				"Hector Gost Godoy",
+				"Monica Del Piano",
+				"Natalia Parra Gomez",
+				"Artiom Negru",
+				"Giacomo Regazzi",
+				"Luca Spanö",
+				"Leonardo Cesco",
+				"Sabrina Putignano",
+				"Isaac Carlo"
+			],
+			"athletes": [
+				"Hector Gost Godoy",
+				"Artiom Negru",
+				"Natalia Parra Gomez",
+				"Giacomo Regazzi",
+				"Lorenzo d' Albertas",
+				"Gabriele Guzzetti",
+				"Luca Spanö",
+				"Monica Del Piano",
+				"Giorgio Bartolucci"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 339,
+			"slug": "differently-mine-2026",
+			"type": "movie",
+			"title": "Differently Mine",
+			"url": "https://www.jumpflix.tv/movie/differently-mine-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "10m",
+			"creators": [
+				"The Commons Boston",
+				"Calum Chatwin",
+				"Miles Houk",
+				"Quintin Houk",
+				"Grace Bukowinski"
+			],
+			"athletes": [
+				"Calum Chatwin"
 			],
 			"facets": {
 				"type": null,

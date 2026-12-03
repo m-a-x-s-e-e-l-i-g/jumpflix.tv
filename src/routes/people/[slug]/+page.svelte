@@ -3,8 +3,6 @@
 	import { browser } from '$app/env';
 	import { get } from 'svelte/store';
 	import { enhance } from '$app/forms';
-	import { localizeHref } from '$lib/paraglide/runtime';
-	import BadgeCheck from '@lucide/svelte/icons/badge-check';
 	import type { PageProps } from './$types';
 	import { searchQuery, selectedFacets, showPaid, showWatched, sortBy } from '$lib/tv/store';
 
@@ -72,15 +70,6 @@
 
 {#if data.claimsAvailable}
 	<div id="claim-profile" class="mt-4 grid justify-items-start gap-2 text-sm">
-		{#if data.linkedMemberId}
-			<a
-				href={localizeHref(`/profile/${data.linkedMemberId}`)}
-				class="inline-flex items-center gap-2 font-semibold hover:underline"
-			>
-				<BadgeCheck class="size-5 text-primary" aria-hidden="true" />
-				Verified member profile
-			</a>
-		{/if}
 		{#if form?.message}<p role="status">{form.message}</p>{/if}
 		{#if data.ownClaimStatus}
 			<form
@@ -89,9 +78,7 @@
 				action="?/claim#claim-profile"
 				use:enhance
 			>
-				{#if data.ownClaimStatus === 'approved'}
-					<button class="claim-link" name="command" value="unlink">Unlink my profile</button>
-				{:else if data.ownClaimStatus === 'pending'}
+				{#if data.ownClaimStatus === 'pending'}
 					<span class="text-muted-foreground">Your claim is under review.</span>
 					<button class="claim-link" name="command" value="withdraw">Withdraw claim</button>
 				{:else}

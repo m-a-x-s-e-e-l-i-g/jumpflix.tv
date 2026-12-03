@@ -6,6 +6,7 @@
 	import Film from '@lucide/svelte/icons/film';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import X from '@lucide/svelte/icons/x';
+	import ProfileCredits from '$lib/components/ProfileCredits.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -52,7 +53,19 @@
 			<span class="monogram" aria-hidden="true">{initials}</span>
 			<div class="min-w-0">
 				<p class="text-sm text-muted-foreground">Jumpflix member</p>
-				<h1 class="jf-display">{data.displayName}</h1>
+				<h1 class="jf-display">
+					{data.displayName}
+					{#if data.credits}
+						<a
+							href="#credits"
+							class="inline-flex align-middle text-primary"
+							aria-label="Verified Jumpflix credits"
+							title="Verified Jumpflix credits"
+						>
+							<BadgeCheck class="size-[0.55em] min-h-6 min-w-6" aria-hidden="true" />
+						</a>
+					{/if}
+				</h1>
 			</div>
 		</div>
 		<div class="flex flex-wrap gap-2">
@@ -238,7 +251,19 @@
 		{/each}
 	</section>
 
-	{#if data.claims.length || data.isOwner}
+	{#if data.credits}
+		<ProfileCredits credits={data.credits}>
+			{#if data.isOwner}
+				<details id="claim-profile" class="delete-settings">
+					<summary>Unlink credits</summary>
+					<form method="POST" action={`?/unlink${filmSearch}#credits`} use:enhance>
+						<input type="hidden" name="person_slug" value={data.credits.slug} />
+						<button class="member-button">Unlink {data.credits.name}</button>
+					</form>
+				</details>
+			{/if}
+		</ProfileCredits>
+	{:else if data.claims.length || data.isOwner}
 		<section class="profile-section" id="credits" aria-labelledby="credits-title">
 			<h2 id="credits-title">Creator & athlete credits</h2>
 			{#if data.claims.length}
@@ -246,16 +271,10 @@
 					{#each data.claims as claim (claim.person_slug)}
 						<li>
 							<a href={localizeHref(`/people/${claim.person_slug}`)}>
-								{#if claim.status === 'approved'}<BadgeCheck
-										class="size-5 text-primary"
-										aria-label="Verified"
-									/>{/if}
 								{claim.person_name}
 								<ArrowUpRight class="size-4" aria-hidden="true" />
 							</a>
-							{#if claim.status !== 'approved'}
-								<span>{claim.status === 'pending' ? 'Under review' : 'Claim declined'}</span>
-							{/if}
+							<span>{claim.status === 'pending' ? 'Under review' : 'Claim declined'}</span>
 						</li>
 					{/each}
 				</ul>

@@ -2,6 +2,13 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { suggestPeopleNames } from '$lib/server/people-suggest';
+import { fetchAllContent } from '$lib/server/content-service';
+import {
+	getPersonInstagramHandles,
+	personCredits,
+	removePersonClaim
+} from '$lib/server/person-profiles';
+import { toCatalogSummary } from '$lib/tv/catalog-summary';
 import { getEpisodeUrl, getUrlForItem, slugify } from '$lib/tv/slug';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -138,6 +145,19 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 	}
 
 	const verifiedClaim = claims.data?.find(({ status }) => status === 'approved');
+	const credits = verifiedClaim
+		? await Promise.all([
+				fetchAllContent().catch(() => null),
+				getPersonInstagramHandles(supabase, verifiedClaim.person_slug)
+			]).then(([catalog, instagramHandles]) => ({
+				slug: verifiedClaim.person_slug,
+				name: verifiedClaim.person_name,
+				instagramHandles,
+				items:
+					catalog &&
+					personCredits(verifiedClaim.person_slug, catalog).filtered.map(toCatalogSummary)
+			}))
+		: null;
 	const canClaimCredits = isOwner && !verifiedClaim;
 	const personQuery = canClaimCredits
 		? (url.searchParams.get('person') ?? '').trim().slice(0, 100)
@@ -164,7 +184,8 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 			return card ? [{ slot, card }] : [];
 		}),
 		lists: lists.data ?? [],
-		claims: verifiedClaim ? [verifiedClaim] : (claims.data ?? []),
+		claims: verifiedClaim ? [] : (claims.data ?? []),
+		credits,
 		canClaimCredits,
 		query,
 		titles: [
@@ -205,6 +226,20 @@ function saveFailed(problem: { message: string }) {
 }
 
 export const actions: Actions = {
+	unlink: async ({ locals, params, request }) => {
+		const userId = await requireOwner(locals, params.userId);
+		const slug = (await request.formData()).get('person_slug');
+		if (typeof slug !== 'string' || !slug || slugify(slug) !== slug) {
+			return fail(400, { message: 'Choose your linked credits to unlink.' });
+		}
+		const result = await removePersonClaim(createSupabaseServiceClient(), userId, slug, 'approved');
+		if (result.error) return saveFailed(result.error);
+		if (!result.data)
+			return fail(409, {
+				message: 'Your linked credits have changed. Refresh the page to see the current link.'
+			});
+		return { message: 'Credits unlinked.' };
+	},
 	list: async ({ locals, params, request }) => {
 		const userId = await requireOwner(locals, params.userId);
 		const form = await request.formData();

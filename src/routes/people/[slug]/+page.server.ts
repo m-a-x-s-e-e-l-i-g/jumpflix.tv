@@ -1,14 +1,14 @@
 import { toCatalogSummary } from '$lib/tv/catalog-summary';
-import { getContentServiceStatus } from '$lib/server/content-service';
+import { fetchAllContent, getContentServiceStatus } from '$lib/server/content-service';
 import { publicCacheHeaders } from '$lib/server/public-cache';
 import type { Actions, PageServerLoad } from './$types';
-import { createSupabaseClient, createSupabaseServiceClient } from '$lib/server/supabaseClient';
-import { fetchAllContent } from '$lib/server/content-service';
+import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import {
-	isMissingPersonProfilesTableError,
-	normalizeInstagramHandles
+	getPersonInstagramHandles,
+	personCredits,
+	removePersonClaim
 } from '$lib/server/person-profiles';
-import type { ContentItem } from '$lib/tv/types';
+import { localizeHref } from '$lib/paraglide/runtime';
 import { slugify } from '$lib/tv/slug';
 import { error, fail, redirect } from '@sveltejs/kit';
 
@@ -20,101 +20,13 @@ function safeDecodeURIComponent(value: string): string {
 	}
 }
 
-type PersonRoles = {
-	creator: boolean;
-	athlete: boolean;
-};
-
-function personCredits(slug: string, content: ContentItem[]) {
-	const displayNameCounts = new Map<string, number>();
-	const includedKeys = new Set<string>();
-	const filtered: ContentItem[] = [];
-	let hasCreator = false;
-	let hasAthlete = false;
-
-	for (const item of content) {
-		const key = `${(item as any)?.type ?? 'unknown'}:${String((item as any)?.id ?? '')}`;
-		if (!key || includedKeys.has(key)) continue;
-
-		const creators = (item as any)?.creators;
-		const starring = (item as any)?.starring;
-
-		const creatorNames = Array.isArray(creators) ? (creators as unknown[]) : [];
-		const athleteNames = Array.isArray(starring) ? (starring as unknown[]) : [];
-
-		let matches = false;
-		let matchesCreator = false;
-		let matchesAthlete = false;
-
-		for (const c of creatorNames) {
-			if (typeof c !== 'string') continue;
-			if (slugify(c) !== slug) continue;
-			matches = true;
-			matchesCreator = true;
-			displayNameCounts.set(c, (displayNameCounts.get(c) ?? 0) + 1);
-		}
-
-		for (const s of athleteNames) {
-			if (typeof s !== 'string') continue;
-			if (slugify(s) !== slug) continue;
-			matches = true;
-			matchesAthlete = true;
-			displayNameCounts.set(s, (displayNameCounts.get(s) ?? 0) + 1);
-		}
-
-		if (!matches) continue;
-
-		includedKeys.add(key);
-		filtered.push(item);
-		if (matchesCreator) hasCreator = true;
-		if (matchesAthlete) hasAthlete = true;
-	}
-
-	if (filtered.length === 0) throw error(404, 'Person not found');
-
-	let name = slug;
-	let bestCount = -1;
-	for (const [candidate, count] of displayNameCounts.entries()) {
-		if (count > bestCount) {
-			bestCount = count;
-			name = candidate;
-		}
-	}
-
-	const roles: PersonRoles = {
-		creator: hasCreator,
-		athlete: hasAthlete
-	};
-	return { filtered, name, roles };
-}
-
-export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
+export const load: PageServerLoad = async ({ params, parent, locals, setHeaders }) => {
 	const rawParam = safeDecodeURIComponent(params.slug);
 	const slug = slugify(rawParam);
 	if (!slug) throw error(404, 'Person not found');
-	if (rawParam !== slug) throw redirect(301, `/people/${slug}`);
+	if (rawParam !== slug) throw redirect(301, localizeHref(`/people/${slug}`));
 
-	const [parentData, content] = await Promise.all([parent(), fetchAllContent()]);
-	const { filtered, name, roles } = personCredits(slug, content);
-	let instagramHandles: string[] = [];
-	try {
-		const supabase = createSupabaseClient();
-		const { data: profile, error: profileError } = await supabase
-			.from('person_profiles')
-			.select('instagram_handles')
-			.eq('slug', slug)
-			.maybeSingle();
-
-		if (profileError) {
-			if (!isMissingPersonProfilesTableError(profileError)) {
-				console.warn('[people] Failed to load person profile:', profileError.message);
-			}
-		} else {
-			instagramHandles = normalizeInstagramHandles(profile?.instagram_handles ?? []);
-		}
-	} catch (profileError) {
-		console.warn('[people] Failed to initialize person profiles query:', profileError);
-	}
+	const parentData = await parent();
 
 	let linkedMemberId: string | null = null;
 	let ownClaimStatus: 'pending' | 'approved' | 'rejected' | null = null;
@@ -137,19 +49,33 @@ export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
 						.or(`person_slug.eq.${slug},status.eq.approved`)
 				: null
 		]);
+		linkedMemberId = approved.data?.user_id ?? null;
 		if (approved.error || own?.error)
 			throw new Error(approved.error?.message ?? own?.error?.message);
-		linkedMemberId = approved.data?.user_id ?? null;
-		ownClaimStatus = own?.data?.find((claim) => claim.person_slug === slug)?.status ?? null;
+		ownClaimStatus =
+			own?.data?.find((claim) => claim.person_slug === slug && claim.status !== 'approved')
+				?.status ?? null;
 		canClaim = !linkedMemberId && !own?.data?.some((claim) => claim.status === 'approved');
 		claimsAvailable = true;
 	} catch (claimError) {
 		console.warn('[people] Claims unavailable:', claimError);
 	}
 
+	if (linkedMemberId) {
+		setHeaders(publicCacheHeaders(true));
+		redirect(307, localizeHref(`/profile/${linkedMemberId}`));
+	}
+
+	const [content, instagramHandles] = await Promise.all([
+		fetchAllContent(),
+		getPersonInstagramHandles(locals.supabase, slug)
+	]);
+	const { filtered, name, roles } = personCredits(slug, content);
+	if (!filtered.length) error(404, 'Person not found');
+
 	setHeaders(
 		publicCacheHeaders(
-			Boolean(parentData.session || parentData.user || linkedMemberId),
+			Boolean(parentData.session || parentData.user),
 			!claimsAvailable || Boolean(getContentServiceStatus().lastError)
 		)
 	);
@@ -160,7 +86,6 @@ export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
 		slug,
 		roles,
 		instagramHandles,
-		linkedMemberId,
 		ownClaimStatus,
 		canClaim,
 		claimsAvailable
@@ -180,14 +105,7 @@ export const actions: Actions = {
 		if (command === 'withdraw' || command === 'unlink' || command === 'dismiss') {
 			const status =
 				command === 'withdraw' ? 'pending' : command === 'unlink' ? 'approved' : 'rejected';
-			const result = await supabase
-				.from('profile_claims')
-				.delete()
-				.eq('person_slug', slug)
-				.eq('user_id', user.id)
-				.eq('status', status)
-				.select('id')
-				.maybeSingle();
+			const result = await removePersonClaim(supabase, user.id, slug, status);
 			if (result.error) {
 				console.error('[people] Claim removal failed:', result.error.message);
 				return fail(500, { message: 'We couldn’t remove the claim. Please try again.' });
@@ -224,7 +142,8 @@ export const actions: Actions = {
 			});
 		if (approved.data.length)
 			return fail(409, { message: 'These credits are already linked to a member.' });
-		const { name } = personCredits(slug, await fetchAllContent());
+		const { name, filtered } = personCredits(slug, await fetchAllContent());
+		if (!filtered.length) return fail(404, { message: 'Person not found.' });
 		const result = await supabase.from('profile_claims').insert({
 			person_slug: slug,
 			person_name: name,

@@ -3,12 +3,14 @@
 	import XPopMark from '$lib/components/XPopMark.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import IconCalendarStats from '@tabler/icons-svelte/icons/calendar-stats';
-	import IconDeviceTv from '@tabler/icons-svelte/icons/device-tv';
-	import IconListDetails from '@tabler/icons-svelte/icons/list-details';
-	import IconMessage2 from '@tabler/icons-svelte/icons/message-2';
-	import IconMovie from '@tabler/icons-svelte/icons/movie';
-	import IconStar from '@tabler/icons-svelte/icons/star';
+	import {
+		IconCalendarStats,
+		IconDeviceTv,
+		IconListDetails,
+		IconMessage2,
+		IconMovie,
+		IconStar
+	} from '@tabler/icons-svelte';
 
 	type RatingDistRow = { rating: number; count: number };
 	type ReviewItem = {

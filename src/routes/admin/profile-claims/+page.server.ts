@@ -1,7 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import { requireAdmin } from '$lib/server/admin';
-import { fetchAllContent } from '$lib/server/content-service';
+import { fetchPeopleCredits } from '$lib/server/content-service';
 import { indexMemberMatches } from '$lib/server/member-matching';
 import { buildKnownPeopleMap } from '$lib/server/person-profiles';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
@@ -24,7 +24,7 @@ async function collectRows<T>(
 
 async function loadMatches(supabase: ReturnType<typeof createSupabaseServiceClient>) {
 	const [content, handles, claims, reviewed, members] = await Promise.all([
-		fetchAllContent(),
+		fetchPeopleCredits(),
 		collectRows((offset) =>
 			supabase
 				.from('person_profiles')
@@ -149,7 +149,7 @@ export const actions: Actions = {
 		const [account, handles, content, claims] = await Promise.all([
 			service.auth.admin.getUserById(id.data),
 			service.from('person_profiles').select('slug, instagram_handles').eq('slug', slug.data),
-			fetchAllContent(),
+			fetchPeopleCredits(),
 			service
 				.from('profile_claims')
 				.select('id')

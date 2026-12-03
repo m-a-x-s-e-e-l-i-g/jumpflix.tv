@@ -5,9 +5,9 @@ import { suggestPeopleNames } from '$lib/server/people-suggest';
 import { fetchAllContent } from '$lib/server/content-service';
 import {
 	getPersonInstagramHandles,
-	memberProfileKey,
 	personCredits,
-	removePersonClaim
+	removePersonClaim,
+	resolveMemberProfile
 } from '$lib/server/person-profiles';
 import { toCatalogSummary } from '$lib/tv/catalog-summary';
 import { memberDetails, memberDisplayName } from '$lib/server/member-details';
@@ -72,33 +72,12 @@ function episodeCard(episode: EpisodeRow) {
 	};
 }
 
-async function resolveMemberProfile(
-	service: ReturnType<typeof createSupabaseServiceClient>,
-	key: string
-) {
-	const isUuid = uuid.safeParse(key).success;
-	if (!isUuid && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key)) return null;
-	const { data: verifiedClaim, error: lookupError } = await service
-		.from('profile_claims')
-		.select('user_id, person_slug, person_name')
-		.eq(isUuid ? 'user_id' : 'person_slug', key)
-		.eq('status', 'approved')
-		.maybeSingle();
-	if (lookupError) {
-		console.error('[profile] Could not resolve credit slug:', lookupError.message);
-		error(503, 'This profile is temporarily unavailable.');
-	}
-	const userId = isUuid ? key : verifiedClaim?.user_id;
-	return userId ? { userId, verifiedClaim } : null;
-}
-
 export const load: PageServerLoad = async ({ params, locals, request, url, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, follow' });
 	const service = createSupabaseServiceClient();
-	const profile = await resolveMemberProfile(service, params.userId.toLowerCase());
+	const profile = await resolveMemberProfile(service, params.userId);
 	if (!profile) error(404, 'Member not found');
-	const { userId, verifiedClaim } = profile;
-	const profileKey = memberProfileKey(userId, verifiedClaim?.person_slug);
+	const { userId, verifiedClaim, profileKey } = profile;
 	if (request.method !== 'POST' && params.userId !== profileKey) {
 		redirect(307, localizeHref(`/profile/${profileKey}`) + url.search);
 	}

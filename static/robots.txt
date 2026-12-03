@@ -7,6 +7,7 @@ Disallow: /admin
 Disallow: /oauth/
 Disallow: /reset-password
 Disallow: /stats/
+Disallow: /profile/*/stats
 
 # Sitemap
 Sitemap: https://www.jumpflix.tv/sitemap.xml

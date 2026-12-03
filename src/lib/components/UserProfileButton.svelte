@@ -8,6 +8,7 @@
 	import BarChart3Icon from '@lucide/svelte/icons/bar-chart-3';
 	import LoaderIcon from '@lucide/svelte/icons/loader-circle';
 	import * as m from '$lib/paraglide/messages';
+	import { localizeHref } from '$lib/paraglide/runtime';
 	import { toast } from 'svelte-sonner';
 	import { onMount } from 'svelte';
 	import type { UserXpSummary } from '$lib/xp';
@@ -160,7 +161,7 @@
 				</button>
 
 				<a
-					href={`/stats/${$user.id}`}
+					href={localizeHref(`/profile/${$user.id}/stats`)}
 					onclick={() => (showUserMenu = false)}
 					class="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-muted-foreground transition hover:bg-muted/70 hover:text-foreground"
 				>

@@ -133,9 +133,10 @@
 	let xPopTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const isAdminRoute = $derived(deLocalizeUrl(page.url.href).pathname.startsWith('/admin'));
-	const isStatsRoute = $derived(
-		deLocalizeUrl(page.url.href).pathname === '/stats' || deLocalizeUrl(page.url.href).pathname.startsWith('/stats/')
-	);
+	function isStatsRouteId(routeId: string | null | undefined) {
+		return routeId === '/stats' || routeId === '/stats/[userId]' || routeId === '/profile/[userId]/stats';
+	}
+	const isStatsRoute = $derived(isStatsRouteId(page.route.id));
 	const isMemberRoute = $derived(deLocalizeUrl(page.url.href).pathname.startsWith('/profile/'));
 	const isAboutRoute = $derived(deLocalizeUrl(page.url.href).pathname === '/about');
 	const isCostsRoute = $derived(/\/costs$/.test(String(deLocalizeUrl(page.url.href).pathname)));
@@ -150,13 +151,7 @@
 		deLocalizeUrl(page.url.href).pathname.startsWith('/movie/') || deLocalizeUrl(page.url.href).pathname.startsWith('/series/')
 	);
 	const isPeopleRoute = $derived(deLocalizeUrl(page.url.href).pathname.startsWith('/people/'));
-	const isNavigatingToStats = $derived(
-		(() => {
-			const toPath = navigating.to?.url.pathname;
-			if (!toPath) return false;
-			return toPath === '/stats' || toPath.startsWith('/stats/');
-		})()
-	);
+	const isNavigatingToStats = $derived(isStatsRouteId(navigating.to?.route.id));
 
 	// Give slower client-side navigations a quiet, global progress signal without
 	// flashing it for links that resolve immediately.

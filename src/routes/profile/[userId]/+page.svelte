@@ -20,7 +20,7 @@
 	const slots = [1, 2, 3, 4];
 	const number = new Intl.NumberFormat(getLocale());
 	const profileHref = $derived(localizeHref(`/profile/${data.profileKey}`));
-	const statsHref = $derived(localizeHref(`/stats/${data.userId}`));
+	const statsHref = $derived(localizeHref(`/profile/${data.profileKey}/stats`));
 	const filmSearch = $derived(data.query ? `&q=${encodeURIComponent(data.query)}` : '');
 	const verifiedRoles = $derived(
 		[

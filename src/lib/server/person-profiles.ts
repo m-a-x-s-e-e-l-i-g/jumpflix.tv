@@ -1,5 +1,6 @@
 import { slugify } from '$lib/tv/slug';
 import { z } from 'zod';
+import { error } from '@sveltejs/kit';
 import type { ContentItem } from '$lib/tv/types';
 import type { createSupabaseServiceClient } from './supabaseClient';
 
@@ -8,9 +9,34 @@ type PersonRoles = {
 	athlete: boolean;
 };
 
+const uuid = z.uuid();
+
 export function memberProfileKey(userId: string, personSlug?: string) {
 	// UUID-shaped credit slugs share the namespace with existing member IDs.
-	return personSlug && !z.uuid().safeParse(personSlug).success ? personSlug : userId;
+	return personSlug && !uuid.safeParse(personSlug).success ? personSlug : userId;
+}
+
+export async function resolveMemberProfile(
+	service: ReturnType<typeof createSupabaseServiceClient>,
+	profileKey: string
+) {
+	const key = profileKey.toLowerCase();
+	const isUuid = uuid.safeParse(key).success;
+	if (!isUuid && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key)) return null;
+	const { data: verifiedClaim, error: lookupError } = await service
+		.from('profile_claims')
+		.select('user_id, person_slug, person_name')
+		.eq(isUuid ? 'user_id' : 'person_slug', key)
+		.eq('status', 'approved')
+		.maybeSingle();
+	if (lookupError) {
+		console.error('[profile] Could not resolve credit slug:', lookupError.message);
+		error(503, 'This profile is temporarily unavailable.');
+	}
+	const userId = isUuid ? key : verifiedClaim?.user_id;
+	return userId
+		? { userId, verifiedClaim, profileKey: memberProfileKey(userId, verifiedClaim?.person_slug) }
+		: null;
 }
 
 export function personCredits(slug: string, content: ContentItem[]) {

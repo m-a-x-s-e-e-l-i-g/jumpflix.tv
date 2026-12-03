@@ -2,14 +2,13 @@
 	import { countUp } from '$lib/actions/countUp';
 	import XPopMark from '$lib/components/XPopMark.svelte';
 	import * as m from '$lib/paraglide/messages';
-	import {
-		IconCalendarStats,
-		IconDeviceTv,
-		IconListDetails,
-		IconMessage2,
-		IconMovie,
-		IconStar
-	} from '@tabler/icons-svelte';
+	import { localizeHref } from '$lib/paraglide/runtime';
+	import IconCalendarStats from '@tabler/icons-svelte/icons/calendar-stats';
+	import IconDeviceTv from '@tabler/icons-svelte/icons/device-tv';
+	import IconListDetails from '@tabler/icons-svelte/icons/list-details';
+	import IconMessage2 from '@tabler/icons-svelte/icons/message-2';
+	import IconMovie from '@tabler/icons-svelte/icons/movie';
+	import IconStar from '@tabler/icons-svelte/icons/star';
 
 	type RatingDistRow = { rating: number; count: number };
 	type ReviewItem = {
@@ -36,7 +35,7 @@
 	let { data } = $props<{
 		data: {
 			username: string;
-			userId: string;
+			profileKey: string;
 			isOwnProfile: boolean;
 			stats: {
 				xp: {
@@ -209,20 +208,23 @@
 <svelte:head>
 	<title>{profileTitle}</title>
 	<meta name="robots" content="noindex, nofollow" />
-	<link rel="canonical" href={`https://www.jumpflix.tv/stats/${data.userId}`} />
+	<link
+		rel="canonical"
+		href={`https://www.jumpflix.tv${localizeHref(`/profile/${data.profileKey}/stats`)}`}
+	/>
 </svelte:head>
 
 <div class="stats-page mx-auto w-full max-w-6xl p-4 md:p-8">
 	<div class="stats-hero motion-hero jf-surface mt-[50px] mb-6 rounded-3xl p-6 md:p-8">
 		<a
-			href="/stats"
+			href={localizeHref('/stats')}
 			class="stats-link inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
 		>
 			<span aria-hidden="true">←</span>
 			<span>{m.stats_backToPublicStats()}</span>
 		</a>
 		<a
-			href={`/profile/${data.userId}`}
+			href={localizeHref(`/profile/${data.profileKey}`)}
 			class="stats-link ml-4 inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
 		>
 			Member profile <span aria-hidden="true">→</span>

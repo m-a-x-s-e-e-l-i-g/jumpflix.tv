@@ -9,6 +9,7 @@ import {
 	removePersonClaim
 } from '$lib/server/person-profiles';
 import { toCatalogSummary } from '$lib/tv/catalog-summary';
+import { memberDetails } from '$lib/server/member-details';
 import { getEpisodeUrl, getUrlForItem, slugify } from '$lib/tv/slug';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -90,7 +91,8 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 			.order('id')
 			.limit(20);
 
-	let claimQuery = createSupabaseServiceClient()
+	const service = createSupabaseServiceClient();
+	let claimQuery = service
 		.from('profile_claims')
 		.select('person_slug, person_name, status')
 		.eq('user_id', userId)
@@ -107,7 +109,7 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 		.order('media_id', { referencedTable: 'items' });
 	if (!isOwner) listQuery = listQuery.eq('is_public', true);
 
-	const [overview, favorites, lists, claims, search, episodeTitles, seriesTitles] =
+	const [overview, favorites, lists, claims, search, episodeTitles, seriesTitles, publicMember] =
 		await Promise.all([
 			supabase.rpc('user_stats_overview', { target_user: userId }),
 			supabase
@@ -129,7 +131,8 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 						.limit(20)
 				: null,
 			query ? episodeSearch('title') : null,
-			query ? episodeSearch('season.series.title') : null
+			query ? episodeSearch('season.series.title') : null,
+			isOwner ? null : service.auth.admin.getUserById(userId)
 		]);
 
 	for (const result of [overview, favorites, lists, claims, search, episodeTitles, seriesTitles]) {
@@ -143,6 +146,7 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 	if (!stats || typeof stats !== 'object' || Array.isArray(stats) || !stats.found) {
 		error(404, 'Member not found');
 	}
+	if (publicMember?.error) error(503, 'This profile is temporarily unavailable.');
 
 	const verifiedClaim = claims.data?.find(({ status }) => status === 'approved');
 	const credits = verifiedClaim
@@ -167,6 +171,7 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 	return {
 		userId,
 		isOwner,
+		details: memberDetails((isOwner ? user : publicMember?.data.user)?.user_metadata),
 		displayName:
 			typeof stats.username === 'string'
 				? stats.username.trim() || 'Jumpflix member'
@@ -226,6 +231,37 @@ function saveFailed(problem: { message: string }) {
 }
 
 export const actions: Actions = {
+	details: async ({ locals, params, request }) => {
+		await requireOwner(locals, params.userId);
+		const form = await request.formData();
+		const bio = String(form.get('bio') ?? '').trim();
+		const instagram = String(form.get('instagram') ?? '')
+			.trim()
+			.replace(/^@/, '');
+		const youtube = String(form.get('youtube') ?? '').trim();
+		const details = memberDetails({
+			public_bio: bio,
+			public_instagram: instagram,
+			public_youtube: youtube
+		});
+		const draft = { bio, instagram, youtube };
+		if (bio.length > 400)
+			return fail(400, { draft, message: 'Keep your biography to 400 characters.' });
+		if (instagram && !details.instagram)
+			return fail(400, { draft, message: 'Enter an Instagram handle, for example @jumpflix.' });
+		if (youtube && !details.youtube)
+			return fail(400, { draft, message: 'Enter a YouTube channel URL or @handle.' });
+		const { error: problem } = await locals.supabase.auth.updateUser({
+			data: {
+				public_bio: details.bio,
+				public_instagram: details.instagram,
+				public_youtube: details.youtube
+			}
+		});
+		if (problem)
+			return fail(500, { draft, message: 'Your profile could not be saved. Please try again.' });
+		return { message: 'Profile updated.' };
+	},
 	unlink: async ({ locals, params, request }) => {
 		const userId = await requireOwner(locals, params.userId);
 		const slug = (await request.formData()).get('person_slug');

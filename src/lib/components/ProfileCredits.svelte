@@ -234,6 +234,7 @@
 	}
 	.synopsis {
 		display: -webkit-box;
+		line-clamp: 4;
 		-webkit-line-clamp: 4;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
@@ -242,6 +243,19 @@
 	}
 	.credit-catalog :global(.catalog-shell) {
 		padding: 0;
+	}
+	@media (max-width: 40rem) {
+		.credit-stats {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 0.75rem;
+		}
+		.credit-stats div {
+			flex-direction: column-reverse;
+			gap: 0.2rem;
+		}
+		.credit-stats dt {
+			font-size: 0.8rem;
+		}
 	}
 	@media (min-width: 54rem) {
 		#credits {

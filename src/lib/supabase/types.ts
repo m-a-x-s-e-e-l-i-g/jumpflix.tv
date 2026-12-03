@@ -67,6 +67,12 @@ export type Database = {
 				Update: Partial<ProfileClaim>;
 				Relationships: [];
 			};
+			profile_match_reviews: {
+				Row: { user_id: string; person_slug: string };
+				Insert: { user_id: string; person_slug: string };
+				Update: never;
+				Relationships: [];
+			};
 			project_costs: {
 				Row: {
 					id: number;
@@ -741,6 +747,16 @@ export type Database = {
 			move_profile_claims: {
 				Args: { from_slug: string; to_slug: string; new_name: string };
 				Returns: undefined;
+			};
+			review_profile_match: {
+				Args: {
+					target_user: string;
+					target_slug: string;
+					target_name: string;
+					match_evidence: string;
+					approve: boolean;
+				};
+				Returns: boolean;
 			};
 			user_ratings_distribution: {
 				Args: { target_user: string };

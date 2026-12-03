@@ -13,6 +13,7 @@
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import X from '@lucide/svelte/icons/x';
 	import ProfileCredits from '$lib/components/ProfileCredits.svelte';
+	import XPopMark from '$lib/components/XPopMark.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -58,6 +59,10 @@
 		<header>
 			<div class="stats-row">
 				<dl class="member-stats" aria-label="Viewing stats">
+					<div>
+						<dt aria-label="XPop"><XPopMark /></dt>
+						<dd>{data.stats.xPop === null ? '—' : number.format(data.stats.xPop)}</dd>
+					</div>
 					{#each metrics as metric (metric.label)}
 						<div>
 							<dt><metric.icon size={14} aria-hidden="true" />{metric.label}</dt>
@@ -123,11 +128,12 @@
 						<label
 							>Instagram handle <input
 								name="instagram"
-								value={draft.instagram}
+								value={form?.draft?.instagram ?? instagramHandles[0] ?? ''}
 								maxlength="31"
 								placeholder="@handle"
 							/></label
 						>
+						<input type="hidden" name="previous_instagram" value={instagramHandles[0] ?? ''} />
 						<label
 							>YouTube channel <input
 								name="youtube"
@@ -136,6 +142,11 @@
 								placeholder="Channel URL or @handle"
 							/></label
 						>
+						{#if !data.details.instagram && data.credits?.instagramHandles.length}
+							<p class="text-sm text-muted-foreground">
+								Instagram linked from the credits for {data.credits.name}.
+							</p>
+						{/if}
 						<p class="text-sm text-muted-foreground">
 							These details appear on your public profile.
 						</p>

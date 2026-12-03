@@ -10,6 +10,8 @@ import {
 } from '$lib/server/person-profiles';
 import { toCatalogSummary } from '$lib/tv/catalog-summary';
 import { memberDetails } from '$lib/server/member-details';
+import { loadApprovedContributions } from '$lib/server/user-xp';
+import { calculateUserXp } from '$lib/xp';
 import { getEpisodeUrl, getUrlForItem, slugify } from '$lib/tv/slug';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -109,31 +111,39 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 		.order('media_id', { referencedTable: 'items' });
 	if (!isOwner) listQuery = listQuery.eq('is_public', true);
 
-	const [overview, favorites, lists, claims, search, episodeTitles, seriesTitles, publicMember] =
-		await Promise.all([
-			supabase.rpc('user_stats_overview', { target_user: userId }),
-			supabase
-				.from('profile_favorites')
-				.select(
-					`slot, media:media_items(${cardColumns}), episode:series_episodes(${episodeColumns})`
-				)
-				.eq('user_id', userId)
-				.order('slot'),
-			listQuery,
-			claimQuery,
-			query
-				? supabase
-						.from('media_items')
-						.select(cardColumns)
-						.ilike('title', pattern)
-						.order('title')
-						.order('id')
-						.limit(20)
-				: null,
-			query ? episodeSearch('title') : null,
-			query ? episodeSearch('season.series.title') : null,
-			isOwner ? null : service.auth.admin.getUserById(userId)
-		]);
+	const [
+		overview,
+		favorites,
+		lists,
+		claims,
+		search,
+		episodeTitles,
+		seriesTitles,
+		publicMember,
+		contributions
+	] = await Promise.all([
+		supabase.rpc('user_stats_overview', { target_user: userId }),
+		supabase
+			.from('profile_favorites')
+			.select(`slot, media:media_items(${cardColumns}), episode:series_episodes(${episodeColumns})`)
+			.eq('user_id', userId)
+			.order('slot'),
+		listQuery,
+		claimQuery,
+		query
+			? supabase
+					.from('media_items')
+					.select(cardColumns)
+					.ilike('title', pattern)
+					.order('title')
+					.order('id')
+					.limit(20)
+			: null,
+		query ? episodeSearch('title') : null,
+		query ? episodeSearch('season.series.title') : null,
+		isOwner ? null : service.auth.admin.getUserById(userId),
+		loadApprovedContributions(service, userId)
+	]);
 
 	for (const result of [overview, favorites, lists, claims, search, episodeTitles, seriesTitles]) {
 		if (result?.error) {
@@ -147,6 +157,9 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 		error(404, 'Member not found');
 	}
 	if (publicMember?.error) error(503, 'This profile is temporarily unavailable.');
+	const watched = Number(stats.watched_items) || 0;
+	const ratings = Number(stats.ratings_count) || 0;
+	const reviews = Number(stats.reviews_count) || 0;
 
 	const verifiedClaim = claims.data?.find(({ status }) => status === 'approved');
 	const credits = verifiedClaim
@@ -177,9 +190,17 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 				? stats.username.trim() || 'Jumpflix member'
 				: 'Jumpflix member',
 		stats: {
-			watched: Number(stats.watched_items) || 0,
-			ratings: Number(stats.ratings_count) || 0,
-			reviews: Number(stats.reviews_count) || 0,
+			watched,
+			ratings,
+			reviews,
+			xPop:
+				contributions &&
+				calculateUserXp({
+					watchingCount: watched,
+					ratingCount: ratings,
+					reviewingCount: reviews,
+					contributionsCount: contributions.units
+				}).total,
 			average: Number(stats.average_rating) || 0
 		},
 		favorites: (favorites.data ?? []).flatMap(({ slot, media, episode }) => {
@@ -254,7 +275,9 @@ export const actions: Actions = {
 		const { error: problem } = await locals.supabase.auth.updateUser({
 			data: {
 				public_bio: details.bio,
-				public_instagram: details.instagram,
+				...(instagram === form.get('previous_instagram')
+					? {}
+					: { public_instagram: details.instagram }),
 				public_youtube: details.youtube
 			}
 		});

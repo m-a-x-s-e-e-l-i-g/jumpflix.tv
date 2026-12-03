@@ -255,7 +255,7 @@
 					{/each}
 				</ul>
 			{/if}
-			{#if data.isOwner}
+			{#if data.canClaimCredits}
 				<p class="empty-state">Find your credited name to request a link to this profile.</p>
 				<form class="search-form" method="GET" action={`${profileHref}#credits`}>
 					<label class="sr-only" for="person-search">Creator or athlete name</label>

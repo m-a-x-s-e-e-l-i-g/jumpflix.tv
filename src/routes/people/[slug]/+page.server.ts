@@ -119,6 +119,7 @@ export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
 	let linkedMemberId: string | null = null;
 	let ownClaimStatus: 'pending' | 'approved' | 'rejected' | null = null;
 	let claimsAvailable = false;
+	let canClaim = false;
 	try {
 		const supabase = createSupabaseServiceClient();
 		const [approved, own] = await Promise.all([
@@ -131,16 +132,16 @@ export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
 			parentData.user
 				? supabase
 						.from('profile_claims')
-						.select('status')
-						.eq('person_slug', slug)
+						.select('person_slug, status')
 						.eq('user_id', parentData.user.id)
-						.maybeSingle()
+						.or(`person_slug.eq.${slug},status.eq.approved`)
 				: null
 		]);
 		if (approved.error || own?.error)
 			throw new Error(approved.error?.message ?? own?.error?.message);
 		linkedMemberId = approved.data?.user_id ?? null;
-		ownClaimStatus = own?.data?.status ?? null;
+		ownClaimStatus = own?.data?.find((claim) => claim.person_slug === slug)?.status ?? null;
+		canClaim = !linkedMemberId && !own?.data?.some((claim) => claim.status === 'approved');
 		claimsAvailable = true;
 	} catch (claimError) {
 		console.warn('[people] Claims unavailable:', claimError);
@@ -161,6 +162,7 @@ export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
 		instagramHandles,
 		linkedMemberId,
 		ownClaimStatus,
+		canClaim,
 		claimsAvailable
 	};
 };
@@ -206,19 +208,23 @@ export const actions: Actions = {
 		) {
 			return fail(400, { message: 'Enter 10–1000 characters that help verify your identity.' });
 		}
-		const { name } = personCredits(slug, await fetchAllContent());
 		const approved = await supabase
 			.from('profile_claims')
-			.select('id')
-			.eq('person_slug', slug)
+			.select('person_slug, user_id')
 			.eq('status', 'approved')
-			.maybeSingle();
+			.or(`person_slug.eq.${slug},user_id.eq.${user.id}`);
 		if (approved.error) {
 			console.error('[people] Claim lookup failed:', approved.error.message);
 			return fail(503, { message: 'Claims are temporarily unavailable.' });
 		}
-		if (approved.data)
+		if (approved.data.some((claim) => claim.user_id === user.id))
+			return fail(409, {
+				message:
+					'Your member profile already has verified credits. Unlink them before claiming another page.'
+			});
+		if (approved.data.length)
 			return fail(409, { message: 'These credits are already linked to a member.' });
+		const { name } = personCredits(slug, await fetchAllContent());
 		const result = await supabase.from('profile_claims').insert({
 			person_slug: slug,
 			person_name: name,

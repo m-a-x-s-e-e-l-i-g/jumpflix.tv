@@ -99,7 +99,7 @@
 					<button class="claim-link" name="command" value="dismiss">Clear claim</button>
 				{/if}
 			</form>
-		{:else if !data.linkedMemberId}
+		{:else if data.canClaim}
 			{#if data.user}
 				<details class="w-full max-w-lg">
 					<summary class="claim-link cursor-pointer">Claim these credits</summary>

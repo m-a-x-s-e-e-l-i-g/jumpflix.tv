@@ -24,7 +24,6 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 	const isOwner = user?.id === userId;
 	const supabase = locals.supabase;
 	const query = isOwner ? (url.searchParams.get('q') ?? '').trim().slice(0, 100) : '';
-	const personQuery = isOwner ? (url.searchParams.get('person') ?? '').trim().slice(0, 100) : '';
 
 	let claimQuery = createSupabaseServiceClient()
 		.from('profile_claims')
@@ -43,7 +42,7 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 		.order('media_id', { referencedTable: 'items' });
 	if (!isOwner) listQuery = listQuery.eq('is_public', true);
 
-	const [overview, favorites, lists, claims, search, people] = await Promise.all([
+	const [overview, favorites, lists, claims, search] = await Promise.all([
 		supabase.rpc('user_stats_overview', { target_user: userId }),
 		supabase
 			.from('profile_favorites')
@@ -60,8 +59,7 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 					.order('title')
 					.order('id')
 					.limit(20)
-			: null,
-		personQuery ? suggestPeopleNames({ query: personQuery }) : []
+			: null
 	]);
 
 	for (const result of [overview, favorites, lists, claims, search]) {
@@ -75,6 +73,13 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 	if (!stats || typeof stats !== 'object' || Array.isArray(stats) || !stats.found) {
 		error(404, 'Member not found');
 	}
+
+	const verifiedClaim = claims.data?.find(({ status }) => status === 'approved');
+	const canClaimCredits = isOwner && !verifiedClaim;
+	const personQuery = canClaimCredits
+		? (url.searchParams.get('person') ?? '').trim().slice(0, 100)
+		: '';
+	const people = personQuery ? await suggestPeopleNames({ query: personQuery }) : [];
 
 	return {
 		userId,
@@ -91,7 +96,8 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 		},
 		favorites: favorites.data ?? [],
 		lists: lists.data ?? [],
-		claims: claims.data ?? [],
+		claims: verifiedClaim ? [verifiedClaim] : (claims.data ?? []),
+		canClaimCredits,
 		query,
 		films: search?.data ?? [],
 		personQuery,

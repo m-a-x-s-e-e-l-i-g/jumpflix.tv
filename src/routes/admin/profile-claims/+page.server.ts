@@ -52,8 +52,9 @@ export const actions: Actions = {
 			.maybeSingle();
 		if (updateError?.code === '23505') {
 			return fail(409, {
-				message:
-					'These credits already have a verified member. Revoke that link before approving a replacement.'
+				message: updateError.message.includes('profile_claims_approved_user_idx')
+					? 'This member already has verified credits. Revoke the current link before approving another.'
+					: 'These credits already have a verified member. Revoke that link before approving a replacement.'
 			});
 		}
 		if (updateError) {

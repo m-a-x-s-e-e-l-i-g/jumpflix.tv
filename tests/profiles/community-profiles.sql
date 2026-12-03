@@ -85,14 +85,33 @@ begin
         raise exception 'Two accounts were verified for the same credits';
     exception when unique_violation then null;
     end;
+    begin
+        insert into public.profile_claims (person_slug, person_name, user_id, evidence, status)
+        values ('profile-test-extra', 'Test Extra', '10000000-0000-4000-8000-000000000001', 'Fixture evidence four', 'approved');
+        raise exception 'One account was verified for two credits pages';
+    exception when unique_violation then null;
+    end;
 end;
 $$;
 
-select public.move_profile_claims('profile-test-alias', 'profile-test-person', 'Test Person');
+select public.move_profile_claims('profile-test-alias', 'profile-test-renamed', 'Test Renamed');
 
 do $$
 begin
-    if exists (select 1 from public.profile_claims where person_slug = 'profile-test-alias') or (
+    if not exists (
+        select 1 from public.profile_claims where person_slug = 'profile-test-renamed'
+        and user_id = '10000000-0000-4000-8000-000000000001' and status = 'approved'
+    ) then
+        raise exception 'Renaming verified credits lost the approved link';
+    end if;
+end;
+$$;
+
+select public.move_profile_claims('profile-test-renamed', 'profile-test-person', 'Test Person');
+
+do $$
+begin
+    if exists (select 1 from public.profile_claims where person_slug in ('profile-test-alias', 'profile-test-renamed')) or (
         select count(*) from public.profile_claims where person_slug = 'profile-test-person' and status = 'pending'
     ) <> 1 or not exists (
         select 1 from public.profile_claims where person_slug = 'profile-test-person' and status = 'approved'

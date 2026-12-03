@@ -221,6 +221,12 @@
 			<span aria-hidden="true">←</span>
 			<span>{m.stats_backToPublicStats()}</span>
 		</a>
+		<a
+			href={`/profile/${data.userId}`}
+			class="stats-link ml-4 inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
+		>
+			Member profile <span aria-hidden="true">→</span>
+		</a>
 		<h1 class="jf-display mt-4 max-w-4xl text-[clamp(2.5rem,6vw,4.75rem)] leading-none text-balance">
 			{profileTitle}
 		</h1>

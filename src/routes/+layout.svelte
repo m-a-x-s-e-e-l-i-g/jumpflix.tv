@@ -136,6 +136,7 @@
 	const isStatsRoute = $derived(
 		deLocalizeUrl(page.url.href).pathname === '/stats' || deLocalizeUrl(page.url.href).pathname.startsWith('/stats/')
 	);
+	const isMemberRoute = $derived(deLocalizeUrl(page.url.href).pathname.startsWith('/profile/'));
 	const isAboutRoute = $derived(deLocalizeUrl(page.url.href).pathname === '/about');
 	const isCostsRoute = $derived(/\/costs$/.test(String(deLocalizeUrl(page.url.href).pathname)));
 	const isLegalRoute = $derived(
@@ -887,7 +888,7 @@
 					<HelpTipsButton />
 				{/if}
 
-				{#if isStatsRoute || isAdminRoute || isAboutRoute || isCostsRoute || isLegalRoute || isVideoMapRoute || isDetailRoute || isPeopleRoute}
+				{#if isStatsRoute || isMemberRoute || isAdminRoute || isAboutRoute || isCostsRoute || isLegalRoute || isVideoMapRoute || isDetailRoute || isPeopleRoute}
 					<a
 						href={localizeHref('/')}
 						aria-label={isDetailRoute || isPeopleRoute ? m.tv_backToCatalog() : 'Catalog'}
@@ -1098,7 +1099,7 @@
 		<!-- Persist TvPage across route changes; children still render for head/meta in pages -->
 		{#if page.error}
 			{@render children?.()}
-		{:else if isAdminRoute || isStatsRoute || isAboutRoute || isCostsRoute || isLegalRoute || isVideoMapRoute || isAutoplayRoute}
+		{:else if isAdminRoute || isStatsRoute || isMemberRoute || isAboutRoute || isCostsRoute || isLegalRoute || isVideoMapRoute || isAutoplayRoute}
 			{@render children?.()}
 		{:else}
 			<TvPage

@@ -1,6 +1,7 @@
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { error } from '@sveltejs/kit';
 import { calculateUserXp } from '$lib/xp';
+import { loadApprovedContributions } from '$lib/server/user-xp';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -271,21 +272,9 @@ export const load = async ({ params, locals, setHeaders }) => {
 	let suggestionsCount: number | null = null;
 	let suggestionStatusCounts: { approved: number; pending: number; rejected: number } | null = null;
 
-	const approvedRes = await (serviceSupabase as any)
-		.from('content_suggestions')
-		.select('xp_units')
-		.eq('created_by', userId)
-		.eq('status', 'approved');
-
-	if (!approvedRes.error) {
-		const approvedCount = Array.isArray(approvedRes.data) ? approvedRes.data.length : 0;
-		const contributionXpUnits = ((approvedRes.data as Array<{ xp_units?: unknown }> | null) ?? [])
-			.reduce((sum, row) => {
-				const units = typeof row.xp_units === 'number' && row.xp_units >= 1 ? Math.floor(row.xp_units) : 1;
-				return sum + units;
-			}, 0);
-
-		suggestionsCount = contributionXpUnits;
+	const approved = await loadApprovedContributions(serviceSupabase, userId);
+	if (approved) {
+		suggestionsCount = approved.units;
 
 		if (isOwnProfile) {
 			const [pendingRes, rejectedRes] = await Promise.all([
@@ -303,7 +292,7 @@ export const load = async ({ params, locals, setHeaders }) => {
 
 			if (!pendingRes.error && !rejectedRes.error) {
 				suggestionStatusCounts = {
-					approved: approvedCount,
+					approved: approved.count,
 					pending: pendingRes.count ?? 0,
 					rejected: rejectedRes.count ?? 0
 				};

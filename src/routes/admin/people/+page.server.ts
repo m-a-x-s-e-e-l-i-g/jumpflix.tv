@@ -405,13 +405,13 @@ export const actions: Actions = {
 		});
 
 		try {
-			await movePersonProfile(supabase as any, { fromName: from, toName: to });
+			await movePersonProfile(supabase, { fromName: from, toName: to });
 		} catch (profileError) {
 			return fail(400, {
 				message:
 					profileError instanceof Error
-						? `Media merged, but Instagram profile metadata could not be moved: ${profileError.message}`
-						: 'Media merged, but Instagram profile metadata could not be moved.'
+						? `Media merged, but the person profile could not be moved: ${profileError.message}`
+						: 'Media merged, but the person profile could not be moved.'
 			});
 		}
 
@@ -480,7 +480,7 @@ export const actions: Actions = {
 				});
 				totalAffected += result.affected;
 				totalUpdated += result.updated;
-				await movePersonProfile(supabase as any, { fromName: from, toName: keepName });
+				await movePersonProfile(supabase, { fromName: from, toName: keepName });
 			} catch (error) {
 				return fail(400, {
 					message: error instanceof Error ? error.message : 'Failed to merge selected names.'

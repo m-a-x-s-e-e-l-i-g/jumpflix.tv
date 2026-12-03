@@ -135,13 +135,14 @@
 				class="absolute top-full left-0 z-50 mt-2 w-56 overflow-hidden rounded-lg border border-border bg-background shadow-lg"
 			>
 				<a
-					href={`/stats/${$user.id}`}
+					href={`/profile/${$user.id}`}
 					onclick={() => (showUserMenu = false)}
 					class="block border-b border-border px-4 py-3 transition hover:bg-muted/70"
 				>
 					<p class="truncate text-sm font-medium text-foreground">
 						{$user.user_metadata?.name ?? $user.email ?? 'User'}
 					</p>
+					<p class="text-xs text-muted-foreground">My profile</p>
 					{#if $user.email}
 						<p class="truncate text-xs text-muted-foreground">{$user.email}</p>
 					{/if}

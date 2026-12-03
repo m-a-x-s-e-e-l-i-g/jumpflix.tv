@@ -36,12 +36,11 @@
 		selectedFacets,
 		activeFeedSlug
 	} from '$lib/tv/store';
-	import { slugify } from '$lib/tv/slug';
+	import { computeProfileWatchSummary, itemMatchesPersonRole, personCreditSummary } from '$lib/tv/person-credits';
 	import { getFeedBySlug } from '$lib/tv/feeds';
 	import { buildRankMap, filterAndSortContent } from '$lib/tv/utils';
 	import {
 		getLatestWatchProgressByBaseId,
-		getSeriesProgressSummary,
 		watchHistoryVersion
 	} from '$lib/tv/watchHistory';
 	import type { ContentItem, Episode, Movie } from '$lib/tv/types';
@@ -157,33 +156,6 @@
 		total: number;
 	};
 
-	function itemMatchesPersonRole(
-		item: any,
-		personSlug: string
-	): { creator: boolean; athlete: boolean } {
-		const creators = item?.creators;
-		const starring = item?.starring;
-		const creatorNames = Array.isArray(creators) ? (creators as unknown[]) : [];
-		const athleteNames = Array.isArray(starring) ? (starring as unknown[]) : [];
-		let creator = false;
-		let athlete = false;
-		for (const c of creatorNames) {
-			if (typeof c !== 'string') continue;
-			if (slugify(c) === personSlug) {
-				creator = true;
-				break;
-			}
-		}
-		for (const s of athleteNames) {
-			if (typeof s !== 'string') continue;
-			if (slugify(s) === personSlug) {
-				athlete = true;
-				break;
-			}
-		}
-		return { creator, athlete };
-	}
-
 	function computeProfileCreditStats(itemsRaw: unknown, personSlug: string): ProfileCreditStats {
 		const items = Array.isArray(itemsRaw) ? (itemsRaw as any[]) : [];
 		let creatorCount = 0;
@@ -209,72 +181,11 @@
 		};
 	}
 
-	type ProfileWatchSummary = { percent: number };
-
-	function computeProfileWatchSummary(
-		itemsRaw: unknown,
-		_watchVersion: number
-	): ProfileWatchSummary | null {
-		if (!browser) return null;
-		const items = Array.isArray(itemsRaw) ? (itemsRaw as any[]) : [];
-		if (!items.length) return { percent: 0 };
-
-		let sumPercent = 0;
-		for (const item of items) {
-			const type = item?.type;
-			const id = item?.id;
-			if ((type !== 'movie' && type !== 'series') || id === null || id === undefined) {
-				continue;
-			}
-			const baseId = `${type}:${String(id)}`;
-			let percent = 0;
-
-			if (type === 'movie') {
-				const progress = getLatestWatchProgressByBaseId(baseId);
-				if (progress) {
-					percent = progress.isWatched
-						? 100
-						: typeof progress.percent === 'number' && Number.isFinite(progress.percent)
-							? progress.percent
-							: 0;
-				}
-			} else {
-				const totalEpisodesRaw = Number(item?.episodeCount);
-				const totalEpisodes =
-					Number.isFinite(totalEpisodesRaw) && totalEpisodesRaw > 0
-						? Math.floor(totalEpisodesRaw)
-						: null;
-				const summary = getSeriesProgressSummary(baseId, { totalEpisodes });
-				if (summary) {
-					percent = summary.isWatched
-						? 100
-						: typeof summary.percent === 'number' && Number.isFinite(summary.percent)
-							? summary.percent
-							: 0;
-				}
-			}
-
-			sumPercent += Math.min(100, Math.max(0, percent));
-		}
-
-		return { percent: Math.min(100, Math.max(0, Math.round(sumPercent / items.length))) };
-	}
-
 	function computeProfileStats(itemsRaw: unknown) {
 		const items = Array.isArray(itemsRaw) ? (itemsRaw as any[]) : [];
 		const movieCount = items.filter((it) => it?.type === 'movie').length;
 		const seriesCount = items.filter((it) => it?.type === 'series').length;
 		return { total: items.length, movies: movieCount, series: seriesCount };
-	}
-
-	function computeProfileBlurb(ctx: Exclude<ProfileContext, null>): string {
-		const name = ctx.name;
-		const kinds = ctx.kinds;
-		if (kinds.includes('creator') && kinds.includes('athlete')) {
-			return `All films and series featuring or created by ${name}.`;
-		}
-		if (kinds.includes('creator')) return `All films and series created by ${name}.`;
-		return `All films and series featuring ${name}.`;
 	}
 
 	const profileContext = $derived(computeProfileContext(deLocalizeUrl(page.url.href).pathname, page.data));
@@ -300,7 +211,13 @@
 			: null
 	);
 
-	const profileBlurb = $derived(profileContext ? computeProfileBlurb(profileContext) : null);
+	const profileBlurb = $derived(
+		profileContext && personCreditSummary(
+			profileContext.name,
+			profileContext.kinds.includes('creator'),
+			profileContext.kinds.includes('athlete')
+		)
+	);
 
 	const isProfileRoute = $derived(Boolean(profileContext));
 
@@ -959,6 +876,7 @@
 								{/each}
 							</div>
 						{/if}
+						{@render children?.()}
 					</div>
 				</div>
 			{:else}
@@ -1042,7 +960,7 @@
 		</div>
 	{/if}
 </div>
-{#if !isDetailRoute}{@render children?.()}{/if}
+{#if !isDetailRoute && !isProfileRoute}{@render children?.()}{/if}
 {#if $showPlayer}
 	{#if PlayerModalComponent}
 		<PlayerModalComponent

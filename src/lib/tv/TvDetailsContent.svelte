@@ -14,6 +14,7 @@
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import EyeIcon from '@lucide/svelte/icons/eye';
 	import EyeOffIcon from '@lucide/svelte/icons/eye-off';
+	import BookmarkPlusIcon from '@lucide/svelte/icons/bookmark-plus';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import * as m from '$lib/paraglide/messages';
 	import { fade } from 'svelte/transition';
@@ -56,6 +57,7 @@
 		updateRating
 	} from '$lib/tv/details-helpers';
 	import AuthDialog from '$lib/components/AuthDialog.svelte';
+	import SaveTitlePicker from '$lib/components/SaveTitlePicker.svelte';
 	import { getPublicUserName, getPublicUserNameOrFallback } from '$lib/utils';
 	import { slugify } from '$lib/tv/slug';
 	import FacetChips from '$lib/components/FacetChips.svelte';
@@ -88,6 +90,7 @@
 	let currentUserRating: number | null = null;
 	let ratingsSummary: { averageRating: number; ratingCount: number } | null = null;
 	let showAuthDialog = false;
+	let saveTitleOpen = false;
 
 	// Reviews state
 	let reviews: ReviewRow[] = [];
@@ -197,6 +200,11 @@
 
 	const pageData = toStore(() => page.data);
 	const pageUrl = toStore(() => page.url);
+	$: saveEpisode = selected?.type === 'series' &&
+		typeof $pageData.initialSeasonNumber === 'number' &&
+		typeof $pageData.initialEpisodeNumber === 'number'
+			? { season: $pageData.initialSeasonNumber, number: $pageData.initialEpisodeNumber }
+			: null;
 
 	export let selected: ContentItem | null;
 	export let openContent: (c: ContentItem) => void;
@@ -1359,6 +1367,30 @@
 						</button>
 					{/if}
 
+					{#if $authUser}
+						{#key `${$authUser.id}:${selected.type}:${selected.id}:${saveEpisode?.season ?? ''}:${saveEpisode?.number ?? ''}`}
+							<details bind:open={saveTitleOpen}>
+								<summary class="detail-toggle">
+									<BookmarkPlusIcon class="h-4 w-4" aria-hidden="true" />
+									<span>Save</span>
+								</summary>
+								{#if saveTitleOpen}
+									<SaveTitlePicker
+										userId={$authUser.id}
+										mediaId={Number(selected.id)}
+										mediaType={selected.type}
+										episode={saveEpisode}
+									/>
+								{/if}
+							</details>
+						{/key}
+					{:else}
+						<button type="button" class="detail-toggle" on:click={handleAuthRequired}>
+							<BookmarkPlusIcon class="h-4 w-4" aria-hidden="true" />
+							<span>Save</span>
+						</button>
+					{/if}
+
 					{#if watchProgress && watchProgress.percent > 0 && watchProgress.percent < 85}
 						<div class="detail-progress">
 							<div class="detail-progress-label">
@@ -1665,7 +1697,7 @@
 									<div class="detail-review-meta">
 										<div class="detail-review-meta-main">
 											{#if authorName}
-												<a href={`/stats/${r.user_id}`} class="detail-review-author-link"
+											<a href={`/profile/${r.user_id}`} class="detail-review-author-link"
 													>{authorLabel}</a
 												>
 											{:else}
@@ -2091,6 +2123,10 @@
 	.detail-toggle--active {
 		border-color: rgba(34, 197, 94, 0.5);
 		color: rgba(187, 247, 208, 0.9);
+	}
+
+	summary.detail-toggle::-webkit-details-marker {
+		display: none;
 	}
 
 	.detail-progress {

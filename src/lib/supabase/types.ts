@@ -1,8 +1,72 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
+type ProfileFavorite = { user_id: string; slot: number; media_id: number | null; episode_id: number | null };
+type ProfileList = { id: string; user_id: string; title: string; is_public: boolean; created_at: string };
+type ProfileListItem = { list_id: string; media_id: number; added_at: string };
+type ProfileClaim = {
+	id: string;
+	person_slug: string;
+	person_name: string;
+	user_id: string;
+	evidence: string;
+	status: 'pending' | 'approved' | 'rejected';
+	created_at: string;
+};
+
+type MediaRelationship<Name extends string> = {
+	foreignKeyName: Name;
+	columns: ['media_id'];
+	isOneToOne: false;
+	referencedRelation: 'media_items';
+	referencedColumns: ['id'];
+};
+
 export type Database = {
 	public: {
 		Tables: {
+			profile_favorites: {
+				Row: ProfileFavorite;
+				Insert: Pick<ProfileFavorite, 'user_id' | 'slot'> & Partial<Pick<ProfileFavorite, 'media_id' | 'episode_id'>>;
+				Update: Partial<ProfileFavorite>;
+				Relationships: [
+					MediaRelationship<'profile_favorites_media_id_fkey'>,
+					{
+						foreignKeyName: 'profile_favorites_episode_id_fkey';
+						columns: ['episode_id'];
+						isOneToOne: false;
+						referencedRelation: 'series_episodes';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			profile_lists: {
+				Row: ProfileList;
+				Insert: Pick<ProfileList, 'user_id' | 'title'> & Partial<ProfileList>;
+				Update: Partial<ProfileList>;
+				Relationships: [];
+			};
+			profile_list_items: {
+				Row: ProfileListItem;
+				Insert: Pick<ProfileListItem, 'list_id' | 'media_id'> & Partial<ProfileListItem>;
+				Update: Partial<ProfileListItem>;
+				Relationships: [
+					MediaRelationship<'profile_list_items_media_id_fkey'>,
+					{
+						foreignKeyName: 'profile_list_items_list_id_fkey';
+						columns: ['list_id'];
+						isOneToOne: false;
+						referencedRelation: 'profile_lists';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			profile_claims: {
+				Row: ProfileClaim;
+				Insert: Pick<ProfileClaim, 'person_slug' | 'person_name' | 'user_id' | 'evidence'> &
+					Partial<ProfileClaim>;
+				Update: Partial<ProfileClaim>;
+				Relationships: [];
+			};
 			project_costs: {
 				Row: {
 					id: number;
@@ -661,6 +725,7 @@ export type Database = {
 					found: boolean;
 					username: string | null;
 					ratings_count: number;
+					reviews_count: number;
 					average_rating: number;
 					watched_items: number;
 					watched_movies: number;
@@ -672,6 +737,10 @@ export type Database = {
 					catalog_movies: number;
 					catalog_episodes: number;
 				};
+			};
+			move_profile_claims: {
+				Args: { from_slug: string; to_slug: string; new_name: string };
+				Returns: undefined;
 			};
 			user_ratings_distribution: {
 				Args: { target_user: string };

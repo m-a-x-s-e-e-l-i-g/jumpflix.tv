@@ -1,4 +1,69 @@
 import { slugify } from '$lib/tv/slug';
+import type { ContentItem } from '$lib/tv/types';
+import type { createSupabaseServiceClient } from './supabaseClient';
+
+type PersonRoles = {
+	creator: boolean;
+	athlete: boolean;
+};
+
+export function personCredits(slug: string, content: ContentItem[]) {
+	const displayNameCounts = new Map<string, number>();
+	const includedKeys = new Set<string>();
+	const filtered: ContentItem[] = [];
+	let hasCreator = false;
+	let hasAthlete = false;
+
+	for (const item of content) {
+		const key = `${item.type}:${item.id}`;
+		if (includedKeys.has(key)) continue;
+		const creatorNames = Array.isArray(item.creators) ? item.creators : [];
+		const athleteNames = Array.isArray(item.starring) ? item.starring : [];
+
+		let matches = false;
+		let matchesCreator = false;
+		let matchesAthlete = false;
+
+		for (const c of creatorNames) {
+			if (typeof c !== 'string') continue;
+			if (slugify(c) !== slug) continue;
+			matches = true;
+			matchesCreator = true;
+			displayNameCounts.set(c, (displayNameCounts.get(c) ?? 0) + 1);
+		}
+
+		for (const s of athleteNames) {
+			if (typeof s !== 'string') continue;
+			if (slugify(s) !== slug) continue;
+			matches = true;
+			matchesAthlete = true;
+			displayNameCounts.set(s, (displayNameCounts.get(s) ?? 0) + 1);
+		}
+
+		if (!matches) continue;
+
+		includedKeys.add(key);
+		filtered.push(item);
+		if (matchesCreator) hasCreator = true;
+		if (matchesAthlete) hasAthlete = true;
+	}
+
+
+	let name = slug;
+	let bestCount = -1;
+	for (const [candidate, count] of displayNameCounts.entries()) {
+		if (count > bestCount) {
+			bestCount = count;
+			name = candidate;
+		}
+	}
+
+	const roles: PersonRoles = {
+		creator: hasCreator,
+		athlete: hasAthlete
+	};
+	return { filtered, name, roles };
+}
 
 type MaybeArray = string[] | null | undefined;
 
@@ -361,13 +426,48 @@ export function isMissingPersonProfilesTableError(error: unknown): boolean {
 	return code === '42P01';
 }
 
+export async function getPersonInstagramHandles(supabase: App.Locals['supabase'], slug: string) {
+	try {
+		const { data, error } = await supabase
+			.from('person_profiles')
+			.select('instagram_handles')
+			.eq('slug', slug)
+			.maybeSingle();
+		if (error && !isMissingPersonProfilesTableError(error)) {
+			console.warn('[people] Failed to load Instagram handles:', error.message);
+		}
+		return normalizeInstagramHandles(data?.instagram_handles ?? []);
+	} catch (error) {
+		console.warn('[people] Failed to load Instagram handles:', error);
+		return [];
+	}
+}
+
+export function removePersonClaim(
+	supabase: ReturnType<typeof createSupabaseServiceClient>,
+	userId: string,
+	slug: string,
+	status: 'pending' | 'approved' | 'rejected'
+) {
+	return supabase.from('profile_claims').delete()
+		.eq('person_slug', slug).eq('user_id', userId).eq('status', status)
+		.select('id').maybeSingle();
+}
+
 export async function movePersonProfile(
-	supabase: any,
+	supabase: ReturnType<typeof createSupabaseServiceClient>,
 	opts: { fromName: string; toName: string }
 ): Promise<void> {
 	const fromSlug = slugify(opts.fromName);
 	const toSlug = slugify(opts.toName);
 	if (!fromSlug || !toSlug || fromSlug === toSlug) return;
+	const { error: claimError } = await supabase.rpc('move_profile_claims', {
+		from_slug: fromSlug,
+		to_slug: toSlug,
+		new_name: opts.toName.trim() || toSlug
+	});
+	if (claimError) throw new Error(claimError.message);
+
 
 	const { data, error } = await supabase
 		.from('person_profiles')

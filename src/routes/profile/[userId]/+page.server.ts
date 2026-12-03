@@ -195,14 +195,16 @@ export const load: PageServerLoad = async ({ params, locals, request, url, setHe
 		? await Promise.all([
 				fetchAllContent().catch(() => null),
 				getPersonInstagramHandles(supabase, verifiedClaim.person_slug)
-			]).then(([catalog, instagramHandles]) => ({
-				slug: verifiedClaim.person_slug,
-				name: verifiedClaim.person_name,
-				instagramHandles,
-				items:
-					catalog &&
-					personCredits(verifiedClaim.person_slug, catalog).filtered.map(toCatalogSummary)
-			}))
+			]).then(([catalog, instagramHandles]) => {
+				const credits = catalog && personCredits(verifiedClaim.person_slug, catalog);
+				return {
+					slug: verifiedClaim.person_slug,
+					name: verifiedClaim.person_name,
+					instagramHandles,
+					items: credits && credits.filtered.map(toCatalogSummary),
+					roles: credits?.roles ?? null
+				};
+			})
 		: null;
 	const canClaimCredits = isOwner && !verifiedClaim;
 	const personQuery = canClaimCredits

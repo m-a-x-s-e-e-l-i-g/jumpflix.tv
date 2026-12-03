@@ -28,7 +28,14 @@ test('member credits reuse catalog people matching and preserve both roles', () 
 	const result = personCredits('riley-park', [made, featured, others, made]);
 	assert.deepEqual(result.filtered, [made, featured]);
 	assert.deepEqual(result.roles, { creator: true, athlete: true });
-	assert.deepEqual(personCredits('missing', [made, featured]).filtered, []);
+	assert.deepEqual(personCredits('riley-park', [made]).roles, { creator: true, athlete: false });
+	assert.deepEqual(personCredits('riley-park', [featured]).roles, {
+		creator: false,
+		athlete: true
+	});
+	const missing = personCredits('missing', [made, featured]);
+	assert.deepEqual(missing.filtered, []);
+	assert.deepEqual(missing.roles, { creator: false, athlete: false });
 });
 
 test('claimed member URLs use credit slugs and reserve UUIDs for member IDs', () => {

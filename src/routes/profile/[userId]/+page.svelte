@@ -22,6 +22,15 @@
 	const profileHref = $derived(localizeHref(`/profile/${data.profileKey}`));
 	const statsHref = $derived(localizeHref(`/stats/${data.userId}`));
 	const filmSearch = $derived(data.query ? `&q=${encodeURIComponent(data.query)}` : '');
+	const verifiedRoles = $derived(
+		[
+			data.credits?.roles?.athlete ? 'Athlete' : '',
+			data.credits?.roles?.creator ? 'Creator' : ''
+		].filter(Boolean)
+	);
+	const verifiedLabel = $derived(
+		verifiedRoles.length ? `Verified ${verifiedRoles.join(' and ').toLowerCase()}` : ''
+	);
 	const instagramHandles = $derived([
 		...new Set([data.details.instagram, ...(data.credits?.instagramHandles ?? [])].filter(Boolean))
 	]);
@@ -41,7 +50,9 @@
 </script>
 
 <svelte:head>
-	<title>{data.displayName} · Profile · JUMPFLIX</title>
+	<title
+		>{[data.displayName, verifiedRoles.join(' & '), 'JUMPFLIX'].filter(Boolean).join(' · ')}</title
+	>
 </svelte:head>
 
 {#snippet artwork(media: Pick<Title, 'thumbnail'>)}
@@ -76,16 +87,11 @@
 			</div>
 			<div class="masthead">
 				<div class="min-w-0">
-					<p class="identity-label">{data.credits ? 'Verified member' : 'Member profile'}</p>
+					{#if verifiedLabel}<p class="identity-label">{verifiedLabel}</p>{/if}
 					<h1 class="jf-display">
 						{data.displayName}
-						{#if data.credits}
-							<a
-								href="#credits"
-								class="verified"
-								aria-label="Verified Jumpflix credits"
-								title="Verified Jumpflix credits"
-							>
+						{#if verifiedLabel}
+							<a href="#credits" class="verified" aria-label={verifiedLabel} title={verifiedLabel}>
 								<BadgeCheck class="size-[0.45em] min-h-6 min-w-6" aria-hidden="true" />
 							</a>
 						{/if}

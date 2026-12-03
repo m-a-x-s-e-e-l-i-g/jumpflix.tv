@@ -515,6 +515,7 @@
 		gap: clamp(0.65rem, 2vw, 1rem);
 	}
 	.favourite-grid {
+		--artwork-ratio: 2 / 3;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
 	.list-grid {
@@ -537,7 +538,7 @@
 	.film-placeholder {
 		display: grid;
 		place-items: center;
-		aspect-ratio: 16 / 9;
+		aspect-ratio: var(--artwork-ratio, 16 / 9);
 		overflow: hidden;
 		border-radius: 0.55rem;
 		background: var(--muted);

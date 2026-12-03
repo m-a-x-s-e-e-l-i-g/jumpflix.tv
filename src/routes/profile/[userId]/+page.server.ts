@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { suggestPeopleNames } from '$lib/server/people-suggest';
-import { slugify } from '$lib/tv/slug';
+import { getEpisodeUrl, getUrlForItem, slugify } from '$lib/tv/slug';
 import type { Actions, PageServerLoad } from './$types';
 
 const uuid = z.uuid();
@@ -14,6 +14,51 @@ const mediaField = z
 	.pipe(z.int().positive());
 const slotField = z.enum(['1', '2', '3', '4']).transform(Number);
 const cardColumns = 'id, title, slug, type, thumbnail, year';
+const episodeColumns =
+	'id, title, thumbnail, episode_number, season:series_seasons!inner(season_number, series:media_items!inner(slug, type, title, thumbnail))';
+
+type EpisodeRow = {
+	id: number;
+	title: string | null;
+	thumbnail: string | null;
+	episode_number: number;
+	season: {
+		season_number: number;
+		series: {
+			slug: string;
+			type: 'movie' | 'series';
+			title: string;
+			thumbnail: string | null;
+		} | null;
+	} | null;
+};
+
+function episodeCard(episode: EpisodeRow) {
+	const season = episode.season;
+	const series = season?.series;
+	if (
+		!season ||
+		!series ||
+		series.type !== 'series' ||
+		season.season_number < 1 ||
+		episode.episode_number < 1
+	)
+		return null;
+	return {
+		id: episode.id,
+		type: 'episode' as const,
+		title: episode.title?.trim() || `Episode ${episode.episode_number}`,
+		thumbnail: episode.thumbnail || series.thumbnail,
+		detail: `${series.title} · S${season.season_number} E${episode.episode_number}`,
+		href: getEpisodeUrl(
+			{ slug: series.slug, type: 'series' },
+			{
+				seasonNumber: season.season_number,
+				episodeNumber: episode.episode_number
+			}
+		)
+	};
+}
 
 export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, follow' });
@@ -24,6 +69,19 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 	const isOwner = user?.id === userId;
 	const supabase = locals.supabase;
 	const query = isOwner ? (url.searchParams.get('q') ?? '').trim().slice(0, 100) : '';
+	const pattern = `%${query.replace(/[\\%_*]/g, '\\$&')}%`;
+
+	const episodeSearch = (column: 'title' | 'season.series.title') =>
+		supabase
+			.from('series_episodes')
+			.select(episodeColumns)
+			.eq('season.series.type', 'series')
+			.gt('season.season_number', 0)
+			.gt('episode_number', 0)
+			.ilike(column, pattern)
+			.order('episode_number')
+			.order('id')
+			.limit(20);
 
 	let claimQuery = createSupabaseServiceClient()
 		.from('profile_claims')
@@ -42,27 +100,32 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 		.order('media_id', { referencedTable: 'items' });
 	if (!isOwner) listQuery = listQuery.eq('is_public', true);
 
-	const [overview, favorites, lists, claims, search] = await Promise.all([
-		supabase.rpc('user_stats_overview', { target_user: userId }),
-		supabase
-			.from('profile_favorites')
-			.select(`slot, media:media_items(${cardColumns})`)
-			.eq('user_id', userId)
-			.order('slot'),
-		listQuery,
-		claimQuery,
-		query
-			? supabase
-					.from('media_items')
-					.select(cardColumns)
-					.ilike('title', `%${query.replace(/[\\%_*]/g, '\\$&')}%`)
-					.order('title')
-					.order('id')
-					.limit(20)
-			: null
-	]);
+	const [overview, favorites, lists, claims, search, episodeTitles, seriesTitles] =
+		await Promise.all([
+			supabase.rpc('user_stats_overview', { target_user: userId }),
+			supabase
+				.from('profile_favorites')
+				.select(
+					`slot, media:media_items(${cardColumns}), episode:series_episodes(${episodeColumns})`
+				)
+				.eq('user_id', userId)
+				.order('slot'),
+			listQuery,
+			claimQuery,
+			query
+				? supabase
+						.from('media_items')
+						.select(cardColumns)
+						.ilike('title', pattern)
+						.order('title')
+						.order('id')
+						.limit(20)
+				: null,
+			query ? episodeSearch('title') : null,
+			query ? episodeSearch('season.series.title') : null
+		]);
 
-	for (const result of [overview, favorites, lists, claims, search]) {
+	for (const result of [overview, favorites, lists, claims, search, episodeTitles, seriesTitles]) {
 		if (result?.error) {
 			console.error('[profile] Load failed:', result.error.message);
 			error(503, 'This profile is temporarily unavailable.');
@@ -94,12 +157,34 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 			reviews: Number(stats.reviews_count) || 0,
 			average: Number(stats.average_rating) || 0
 		},
-		favorites: favorites.data ?? [],
+		favorites: (favorites.data ?? []).flatMap(({ slot, media, episode }) => {
+			const card = media
+				? { ...media, detail: '', href: getUrlForItem(media) }
+				: episode && episodeCard(episode);
+			return card ? [{ slot, card }] : [];
+		}),
 		lists: lists.data ?? [],
 		claims: verifiedClaim ? [verifiedClaim] : (claims.data ?? []),
 		canClaimCredits,
 		query,
-		films: search?.data ?? [],
+		titles: [
+			...(search?.data ?? []).map((media) => ({
+				...media,
+				detail: [media.type === 'movie' ? 'Film' : 'Series', media.year]
+					.filter(Boolean)
+					.join(' · '),
+				href: getUrlForItem(media)
+			})),
+			...Array.from(
+				new Map(
+					[...(episodeTitles?.data ?? []), ...(seriesTitles?.data ?? [])].map((episode) => [
+						episode.id,
+						episode
+					])
+				).values(),
+				episodeCard
+			).filter((card) => card !== null)
+		],
 		personQuery,
 		people: Array.from(new Map(people.map(({ name }) => [slugify(name), name])).entries()).filter(
 			([slug]) => slug
@@ -164,32 +249,55 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const slot = slotField.safeParse(form.get('destination'));
 		const listId = uuid.safeParse(form.get('destination'));
-		const mediaId = mediaField.safeParse(form.get('media_id'));
-		if (!mediaId.success || (!slot.success && !listId.success)) {
+		const isEpisode = form.has('episode_id');
+		const titleId = mediaField.safeParse(form.get(isEpisode ? 'episode_id' : 'media_id'));
+		if (
+			!titleId.success ||
+			(!slot.success && !listId.success) ||
+			(isEpisode && (!slot.success || form.has('media_id')))
+		) {
 			return fail(400, { message: 'Choose a title and where to save it.' });
 		}
-		const { data: media, error: mediaError } = await locals.supabase
-			.from('media_items')
-			.select('type')
-			.eq('id', mediaId.data)
-			.maybeSingle();
-		if (mediaError) return saveFailed(mediaError);
-		if (!media) return fail(404, { message: 'That title is no longer in the catalog.' });
+		if (isEpisode) {
+			const { data: episode, error: episodeError } = await locals.supabase
+				.from('series_episodes')
+				.select(episodeColumns)
+				.eq('id', titleId.data)
+				.maybeSingle();
+			if (episodeError) return saveFailed(episodeError);
+			if (!episode || !episodeCard(episode))
+				return fail(404, { message: 'That episode is no longer in the catalog.' });
+		} else {
+			const { data: media, error: mediaError } = await locals.supabase
+				.from('media_items')
+				.select('type')
+				.eq('id', titleId.data)
+				.maybeSingle();
+			if (mediaError) return saveFailed(mediaError);
+			if (!media) return fail(404, { message: 'That title is no longer in the catalog.' });
+			if (slot.success && media.type !== 'movie')
+				return fail(400, {
+					message: 'Choose a film or an individual episode for your favourites.'
+				});
+		}
 
 		if (slot.success) {
-			if (media.type !== 'movie')
-				return fail(400, { message: 'Choose a film for your favourites.' });
-			const result = await locals.supabase
-				.from('profile_favorites')
-				.upsert(
-					{ user_id: userId, slot: slot.data, media_id: mediaId.data },
-					{ onConflict: 'user_id,slot' }
-				);
+			const result = await locals.supabase.from('profile_favorites').upsert(
+				{
+					user_id: userId,
+					slot: slot.data,
+					media_id: isEpisode ? null : titleId.data,
+					episode_id: isEpisode ? titleId.data : null
+				},
+				{ onConflict: 'user_id,slot' }
+			);
 			if (result.error?.code === '23505') {
 				return fail(409, {
-					message: 'That film is already in your favourites. Remove it from its current slot first.'
+					message: `That ${isEpisode ? 'episode' : 'film'} is already in your favourites. Remove it from its current slot first.`
 				});
 			}
+			if (result.error?.code === '23503')
+				return fail(404, { message: 'That title is no longer in the catalog.' });
 			if (result.error) return saveFailed(result.error);
 			return { message: 'Favourite saved.' };
 		}
@@ -197,7 +305,7 @@ export const actions: Actions = {
 		if (!listId.success) return fail(400, { message: 'Choose a list.' });
 		const result = await locals.supabase
 			.from('profile_list_items')
-			.upsert({ list_id: listId.data, media_id: mediaId.data }, { ignoreDuplicates: true });
+			.upsert({ list_id: listId.data, media_id: titleId.data }, { ignoreDuplicates: true });
 		if (result.error?.code === '42501' || result.error?.code === '23503') {
 			return fail(404, { message: 'List not found.' });
 		}
@@ -209,8 +317,14 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const slot = slotField.safeParse(form.get('slot'));
 		const listId = uuid.safeParse(form.get('list_id'));
-		const mediaId = mediaField.safeParse(form.get('media_id'));
-		if (!mediaId.success || (!slot.success && !listId.success)) {
+		const isEpisode = form.has('episode_id');
+		const titleColumn = isEpisode ? 'episode_id' : 'media_id';
+		const titleId = mediaField.safeParse(form.get(titleColumn));
+		if (
+			!titleId.success ||
+			(!slot.success && !listId.success) ||
+			(isEpisode && (!slot.success || form.has('media_id')))
+		) {
 			return fail(400, { message: 'Choose a title to remove.' });
 		}
 		if (slot.success) {
@@ -219,14 +333,14 @@ export const actions: Actions = {
 				.delete()
 				.eq('user_id', userId)
 				.eq('slot', slot.data)
-				.eq('media_id', mediaId.data);
+				.eq(titleColumn, titleId.data);
 			if (result.error) return saveFailed(result.error);
 		} else if (listId.success) {
 			const result = await locals.supabase
 				.from('profile_list_items')
 				.delete()
 				.eq('list_id', listId.data)
-				.eq('media_id', mediaId.data)
+				.eq('media_id', titleId.data)
 				.select('media_id')
 				.maybeSingle();
 			if (result.error) return saveFailed(result.error);

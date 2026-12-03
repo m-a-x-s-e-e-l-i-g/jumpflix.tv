@@ -29,14 +29,14 @@
 		{ label: 'Avg. rating', value: data.stats.ratings ? number.format(data.stats.average) : '—' }
 	]);
 
-	type Title = PageProps['data']['films'][number];
+	type Title = PageProps['data']['titles'][number];
 </script>
 
 <svelte:head>
 	<title>{data.displayName} · Profile · JUMPFLIX</title>
 </svelte:head>
 
-{#snippet artwork(media: Title)}
+{#snippet artwork(media: Pick<Title, 'thumbnail'>)}
 	<div class="artwork">
 		{#if media.thumbnail}
 			<img src={media.thumbnail} alt="" loading="lazy" decoding="async" />
@@ -57,7 +57,7 @@
 		</div>
 		<div class="flex flex-wrap gap-2">
 			{#if data.isOwner}
-				<a class="member-button primary" href="#film-picker">Add a film</a>
+				<a class="member-button primary" href="#film-picker">Add a title</a>
 			{/if}
 			<a class="member-button" href={statsHref}
 				>Full stats <ArrowUpRight class="size-4" aria-hidden="true" /></a
@@ -82,18 +82,23 @@
 		{#if data.favorites.length || data.isOwner}
 			<ol class="favourite-grid">
 				{#each slots as slot (slot)}
-					{@const media = data.favorites.find((favorite) => favorite.slot === slot)?.media}
+					{@const media = data.favorites.find((favorite) => favorite.slot === slot)?.card}
 					{#if media || data.isOwner}
 						<li class="film-tile">
 							{#if media}
-								<a class="tile-link" href={localizeHref(getUrlForItem(media))}>
+								<a class="tile-link" href={localizeHref(media.href)}>
 									{@render artwork(media)}
 									<span class="film-name">{media.title}</span>
+									{#if media.detail}<small class="text-muted-foreground">{media.detail}</small>{/if}
 								</a>
 								{#if data.isOwner}
 									<form method="POST" action={`?/remove${filmSearch}`} use:enhance>
 										<input type="hidden" name="slot" value={slot} />
-										<input type="hidden" name="media_id" value={media.id} />
+										<input
+											type="hidden"
+											name={media.type === 'episode' ? 'episode_id' : 'media_id'}
+											value={media.id}
+										/>
 										<button
 											class="remove-title"
 											aria-label={`Remove ${media.title} from favourites`}
@@ -291,7 +296,7 @@
 		<section class="profile-section" id="film-picker" aria-labelledby="film-picker-title">
 			<h2 id="film-picker-title">Add to favourites or a list</h2>
 			<form class="search-form" method="GET" action={`${profileHref}#film-picker`}>
-				<label class="sr-only" for="film-search">Search film and series titles</label>
+				<label class="sr-only" for="film-search">Search films, series and episodes</label>
 				<input
 					id="film-search"
 					type="search"
@@ -299,40 +304,38 @@
 					value={data.query}
 					maxlength="100"
 					required
-					placeholder="Search film and series titles"
+					placeholder="Search films, series and episodes"
 				/>
 				<button class="member-button primary">Search catalog</button>
 			</form>
 			{#if data.query}
 				<ul class="search-results">
-					{#each data.films as media (media.id)}
+					{#each data.titles as media (`${media.type}:${media.id}`)}
 						<li>
-							<a class="result-title" href={localizeHref(getUrlForItem(media))}>
+							<a class="result-title" href={localizeHref(media.href)}>
 								{@render artwork(media)}
-								<span
-									>{media.title}<small
-										>{media.type === 'movie' ? 'Film' : 'Series'}{media.year
-											? ` · ${media.year}`
-											: ''}</small
-									></span
-								>
+								<span>{media.title}<small>{media.detail}</small></span>
 							</a>
-							{#if media.type === 'movie' || data.lists.length}
+							{#if media.type !== 'series' || data.lists.length}
 								<form
 									class="pick-form"
 									method="POST"
 									action={`?/pick${filmSearch}#film-picker`}
 									use:enhance
 								>
-									<input type="hidden" name="media_id" value={media.id} />
+									<input
+										type="hidden"
+										name={media.type === 'episode' ? 'episode_id' : 'media_id'}
+										value={media.id}
+									/>
 									<select name="destination" required aria-label={`Where to save ${media.title}`}>
 										<option value="" disabled selected>Choose where to add</option>
-										{#if media.type === 'movie'}
+										{#if media.type !== 'series'}
 											<optgroup label="Top favourites">
 												{#each slots as slot (slot)}
 													{@const current = data.favorites.find(
 														(favorite) => favorite.slot === slot
-													)?.media}
+													)?.card}
 													<option value={slot}
 														>{current
 															? `Replace #${slot}: ${current.title}`
@@ -341,7 +344,7 @@
 												{/each}
 											</optgroup>
 										{/if}
-										{#if data.lists.length}
+										{#if media.type !== 'episode' && data.lists.length}
 											<optgroup label="Your lists">
 												{#each data.lists as list (list.id)}
 													<option value={list.id}

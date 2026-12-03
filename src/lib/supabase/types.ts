@@ -1,6 +1,6 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
-type ProfileFavorite = { user_id: string; slot: number; media_id: number };
+type ProfileFavorite = { user_id: string; slot: number; media_id: number | null; episode_id: number | null };
 type ProfileList = { id: string; user_id: string; title: string; is_public: boolean; created_at: string };
 type ProfileListItem = { list_id: string; media_id: number; added_at: string };
 type ProfileClaim = {
@@ -26,9 +26,18 @@ export type Database = {
 		Tables: {
 			profile_favorites: {
 				Row: ProfileFavorite;
-				Insert: ProfileFavorite;
+				Insert: Pick<ProfileFavorite, 'user_id' | 'slot'> & Partial<Pick<ProfileFavorite, 'media_id' | 'episode_id'>>;
 				Update: Partial<ProfileFavorite>;
-				Relationships: [MediaRelationship<'profile_favorites_media_id_fkey'>];
+				Relationships: [
+					MediaRelationship<'profile_favorites_media_id_fkey'>,
+					{
+						foreignKeyName: 'profile_favorites_episode_id_fkey';
+						columns: ['episode_id'];
+						isOneToOne: false;
+						referencedRelation: 'series_episodes';
+						referencedColumns: ['id'];
+					}
+				];
 			};
 			profile_lists: {
 				Row: ProfileList;

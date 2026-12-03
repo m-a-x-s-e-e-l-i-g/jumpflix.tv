@@ -1,3 +1,20 @@
+import type { User } from '@supabase/supabase-js';
+
+export function memberDisplayName(
+	user: Pick<User, 'email' | 'user_metadata'> | null | undefined,
+	statsUsername: unknown
+) {
+	for (const value of [
+		user?.user_metadata?.name,
+		user?.user_metadata?.username,
+		user?.email?.split('@', 1)[0],
+		statsUsername
+	]) {
+		if (typeof value === 'string' && value.trim()) return value.trim();
+	}
+	return '';
+}
+
 // Only these opt-in fields from Auth metadata may appear on a public profile.
 export function memberDetails(metadata: Record<string, unknown> = {}) {
 	const bio = metadata.public_bio;

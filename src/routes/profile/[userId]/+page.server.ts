@@ -10,7 +10,7 @@ import {
 	removePersonClaim
 } from '$lib/server/person-profiles';
 import { toCatalogSummary } from '$lib/tv/catalog-summary';
-import { memberDetails } from '$lib/server/member-details';
+import { memberDetails, memberDisplayName } from '$lib/server/member-details';
 import { loadApprovedContributions } from '$lib/server/user-xp';
 import { calculateUserXp } from '$lib/xp';
 import { getEpisodeUrl, getUrlForItem, slugify } from '$lib/tv/slug';
@@ -186,6 +186,7 @@ export const load: PageServerLoad = async ({ params, locals, request, url, setHe
 		error(404, 'Member not found');
 	}
 	if (publicMember?.error) error(503, 'This profile is temporarily unavailable.');
+	const member = isOwner ? user : publicMember?.data.user;
 	const watched = Number(stats.watched_items) || 0;
 	const ratings = Number(stats.ratings_count) || 0;
 	const reviews = Number(stats.reviews_count) || 0;
@@ -213,11 +214,8 @@ export const load: PageServerLoad = async ({ params, locals, request, url, setHe
 		userId,
 		profileKey,
 		isOwner,
-		details: memberDetails((isOwner ? user : publicMember?.data.user)?.user_metadata),
-		displayName:
-			typeof stats.username === 'string'
-				? stats.username.trim() || 'Jumpflix member'
-				: 'Jumpflix member',
+		details: memberDetails(member?.user_metadata),
+		displayName: memberDisplayName(member, stats.username) || 'Jumpflix member',
 		stats: {
 			watched,
 			ratings,

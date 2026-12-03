@@ -2,6 +2,7 @@ import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { error } from '@sveltejs/kit';
 import { calculateUserXp } from '$lib/xp';
 import { loadApprovedContributions } from '$lib/server/user-xp';
+import { memberDisplayName } from '$lib/server/member-details';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -12,23 +13,6 @@ type WatchedButNotRatedItem = {
 	href: string;
 	lastWatched: string;
 };
-
-function firstNonEmptyString(...values: unknown[]): string {
-	for (const value of values) {
-		if (typeof value === 'string' && value.trim()) {
-			return value.trim();
-		}
-	}
-
-	return '';
-}
-
-function getEmailPrefix(email: unknown): string {
-	const normalizedEmail = firstNonEmptyString(email);
-	if (!normalizedEmail) return '';
-
-	return normalizedEmail.split('@')[0]?.trim() || '';
-}
 
 function parseWatchedItemId(mediaId: unknown, mediaType: unknown): number | null {
 	if (mediaType !== 'movie' && mediaType !== 'series') return null;
@@ -178,20 +162,13 @@ export const load = async ({ params, locals, setHeaders }) => {
 	const overview = (overviewRes.data ?? null) as any;
 	if (!overview?.found) throw error(404, 'User not found');
 
-	let username = firstNonEmptyString(overview.username);
+	let username = memberDisplayName(null, overview.username);
 	try {
-		const { data: authUserData, error: authUserError } = await (serviceSupabase as any).auth.admin.getUserById(userId);
+		const { data: authUserData, error: authUserError } = await serviceSupabase.auth.admin.getUserById(userId);
 		if (authUserError) {
 			console.error('[stats:user] Failed to load auth user for username fallback:', authUserError.message);
 		} else {
-			const authUser = authUserData?.user;
-			username =
-				firstNonEmptyString(
-					authUser?.user_metadata?.name,
-					authUser?.user_metadata?.username,
-					getEmailPrefix(authUser?.email),
-					username
-				) || 'User';
+			username = memberDisplayName(authUserData.user, overview.username);
 		}
 	} catch (authUserError) {
 		console.error('[stats:user] Failed to resolve username fallback:', authUserError);

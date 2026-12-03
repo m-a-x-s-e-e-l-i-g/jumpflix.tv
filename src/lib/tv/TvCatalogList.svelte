@@ -19,11 +19,13 @@
 		listElement = $bindable<HTMLElement | null>(null),
 		visibleContent = [],
 		selectedContent = null,
+		posterBadges,
 		onSelect
 	}: {
 		listElement?: HTMLElement | null;
 		visibleContent?: ContentItem[];
 		selectedContent?: ContentItem | null;
+		posterBadges?: (item: ContentItem) => string[];
 		onSelect: (item: ContentItem) => void;
 	} = $props();
 
@@ -81,8 +83,13 @@
 		return label === UNRATED ? m.tv_noRatings() : label;
 	}
 
-	function rowAriaLabel(item: ContentItem, watchState: RowWatchState, rating: string): string {
-		const parts = [item.title, ...metaParts(item)];
+	function rowAriaLabel(
+		item: ContentItem,
+		watchState: RowWatchState,
+		rating: string,
+		badges: string[]
+	): string {
+		const parts = [item.title, ...badges, ...metaParts(item)];
 		if (watchState.isWatched) parts.push(m.tv_showWatched());
 		if (watchState.hasProgress) parts.push(`${m.tv_continue()} ${watchState.progressPercent}%`);
 		if (familySafeOnlyEnabled && !isFamilySafeContent(item)) parts.push('Family safe only blocked');
@@ -175,6 +182,7 @@
 					progressPercent: 0
 				}}
 				{@const itemRating = ratingLabel(item)}
+				{@const badges = posterBadges?.(item) ?? []}
 				{@const hasRating = itemRating !== UNRATED}
 				{@const peopleSummary = peopleLine(item)}
 				{@const rowSelected = !!(
@@ -190,7 +198,7 @@
 					class="catalog-row"
 					aria-disabled={familySafeBlocked}
 					data-family-safe-blocked={familySafeBlocked ? '' : undefined}
-					aria-label={rowAriaLabel(item, watchState, itemRating)}
+					aria-label={rowAriaLabel(item, watchState, itemRating, badges)}
 					data-item-key={itemKey}
 					onclick={(event) => {
 						if (
@@ -229,6 +237,13 @@
 							/>
 						{:else}
 							<div class="catalog-thumb-fallback">{item.title}</div>
+						{/if}
+						{#if badges.length}
+							<div class="poster-badges">
+								{#each badges as badge (badge)}
+									<span>{badge}</span>
+								{/each}
+							</div>
 						{/if}
 					</div>
 
@@ -405,6 +420,25 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
+	}
+
+	.poster-badges {
+		position: absolute;
+		z-index: 1;
+		inset: auto 0.3rem 0.3rem;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.2rem;
+	}
+
+	.poster-badges span {
+		border-radius: 0.3rem;
+		background: oklch(0.17 0.018 28);
+		color: oklch(0.96 0.014 56);
+		padding: 0.2rem 0.35rem;
+		font-size: 0.6875rem;
+		font-weight: 700;
+		line-height: 1.15;
 	}
 
 	.catalog-thumb-exclusive {

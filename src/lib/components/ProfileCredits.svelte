@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import { catalogView, gridScale } from '$lib/tv/store';
 	import { getUrlForItem } from '$lib/tv/slug';
 	import {
 		computeProfileWatchSummary,
@@ -10,11 +8,8 @@
 		personCreditSummary
 	} from '$lib/tv/person-credits';
 	import { watchHistoryVersion } from '$lib/tv/watchHistory';
-	import TvCatalogGrid from '$lib/tv/TvCatalogGrid.svelte';
+	import Check from '@lucide/svelte/icons/check';
 	import TvCatalogList from '$lib/tv/TvCatalogList.svelte';
-	import ContentCard from '$lib/tv/ContentCard.svelte';
-	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
-	import List from '@lucide/svelte/icons/list';
 	import type { ContentItem } from '$lib/tv/types';
 	import type { Snippet } from 'svelte';
 
@@ -30,16 +25,12 @@
 		children?: Snippet;
 	} = $props();
 
-	let showAthlete = $state(true);
-	let showCreator = $state(true);
-	let gridElement = $state<HTMLElement | null>(null);
-	let width = $state(0);
-	let mounted = $state(false);
-	const view = $derived(mounted ? $catalogView : 'grid');
-	const isMobile = $derived(width > 0 && width < 768);
-	onMount(() => {
-		mounted = true;
-	});
+	const filters = [
+		{ role: 'all', label: 'All roles' },
+		{ role: 'athlete', label: 'Athlete' },
+		{ role: 'creator', label: 'Creator' }
+	] as const;
+	let selection = $state<{ slug: string; role: (typeof filters)[number]['role'] }>();
 	const items = $derived(credits.items ?? []);
 	const roles = $derived(
 		items.map((item) => ({ item, ...itemMatchesPersonRole(item, credits.slug) }))
@@ -47,18 +38,26 @@
 	const athleteCount = $derived(roles.filter(({ athlete }) => athlete).length);
 	const creatorCount = $derived(roles.filter(({ creator }) => creator).length);
 	const watchSummary = $derived(computeProfileWatchSummary(items, $watchHistoryVersion));
+	const canFilter = $derived(athleteCount > 0 && creatorCount > 0);
+	const activeRole = $derived(
+		canFilter && selection?.slug === credits.slug ? selection.role : 'all'
+	);
 	const visible = $derived(
-		roles
-			.filter(({ athlete, creator }) => (athlete && showAthlete) || (creator && showCreator))
-			.map(({ item }) => item)
+		roles.filter((entry) => activeRole === 'all' || entry[activeRole]).map(({ item }) => item)
+	);
+	const badgesByItem = $derived(
+		new Map(
+			roles.map(({ item, athlete, creator }) => [
+				item,
+				[athlete ? 'Athlete' : '', creator ? 'Creator' : ''].filter(Boolean)
+			])
+		)
 	);
 
 	function openTitle(item: ContentItem) {
 		void goto(localizeHref(getUrlForItem(item)));
 	}
 </script>
-
-<svelte:window bind:innerWidth={width} />
 
 <section id="credits" aria-labelledby="credits-title">
 	<div class="credit-intro">
@@ -91,84 +90,29 @@
 			<p class="text-muted-foreground">No catalog credits available for {credits.name}.</p>
 		{/if}
 		{#if items.length}
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div class="flex flex-wrap gap-2" role="group" aria-label="Credit roles">
-					{#if athleteCount}
+			{#if canFilter}
+				<div class="flex flex-wrap gap-2" role="group" aria-label="Filter film credits by role">
+					{#each filters as { role, label } (role)}
 						<button
 							type="button"
 							class="credit-control"
-							aria-pressed={showAthlete}
-							onclick={() => (showAthlete = !showAthlete)}>Athlete</button
+							aria-pressed={activeRole === role}
+							onclick={() => (selection = { slug: credits.slug, role })}
 						>
-					{/if}
-					{#if creatorCount}
-						<button
-							type="button"
-							class="credit-control"
-							aria-pressed={showCreator}
-							onclick={() => (showCreator = !showCreator)}>Creator</button
-						>
-					{/if}
-				</div>
-				<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Credits view">
-					<button
-						type="button"
-						class="credit-control"
-						aria-label="Grid view"
-						aria-pressed={view === 'grid'}
-						onclick={() => catalogView.set('grid')}><LayoutGrid class="size-4" /></button
-					>
-					<button
-						type="button"
-						class="credit-control"
-						aria-label="List view"
-						aria-pressed={view === 'list'}
-						onclick={() => catalogView.set('list')}><List class="size-4" /></button
-					>
-					{#if items.length > 1 && width >= 768 && view === 'grid'}
-						<label class="flex items-center gap-2 text-sm text-muted-foreground">
-							Zoom
-							<input
-								type="range"
-								min="0.8"
-								max="1"
-								step="0.1"
-								value={$gridScale}
-								oninput={(event) => gridScale.set(event.currentTarget.valueAsNumber)}
+							<Check
+								class={activeRole === role ? 'size-3.5' : 'invisible size-3.5'}
+								aria-hidden="true"
 							/>
-						</label>
-					{/if}
+							{label}
+						</button>
+					{/each}
 				</div>
-			</div>
-			{#if !visible.length}
-				<p class="text-muted-foreground">Choose a role to see its credits.</p>
-			{:else if view === 'list'}
-				<TvCatalogList visibleContent={visible} onSelect={openTitle} />
-			{:else if items.length === 1}
-				{@const item = visible[0]}
-				<div class="featured-credit">
-					<div class="credit-poster">
-						<ContentCard {item} onSelect={openTitle} {isMobile} priority />
-					</div>
-					<div class="credit-copy">
-						<p class="credit-meta">
-							{item.type === 'movie'
-								? ['Film', item.year, item.duration].filter(Boolean).join(' · ')
-								: 'Series'}
-						</p>
-						<h3 class="jf-display"><a href={localizeHref(getUrlForItem(item))}>{item.title}</a></h3>
-						{#if item.description}<p class="synopsis">{item.description}</p>{/if}
-					</div>
-				</div>
-			{:else}
-				<TvCatalogGrid
-					bind:gridElement
-					visibleContent={visible}
-					onSelect={openTitle}
-					gridScale={isMobile ? 1 : $gridScale}
-					{isMobile}
-				/>
 			{/if}
+			<TvCatalogList
+				visibleContent={visible}
+				onSelect={openTitle}
+				posterBadges={(item) => badgesByItem.get(item) ?? []}
+			/>
 		{/if}
 	</div>
 </section>
@@ -195,51 +139,12 @@
 		border-bottom: 1px solid var(--border);
 		padding-block: 0.35rem;
 	}
-	.credit-stats dt,
-	.synopsis {
+	.credit-stats dt {
 		color: var(--jf-ink-muted);
 	}
 	.credit-stats dd {
 		font-weight: 650;
 		font-variant-numeric: tabular-nums;
-	}
-	.featured-credit {
-		display: flex;
-		align-items: center;
-		gap: clamp(1rem, 3vw, 2.5rem);
-	}
-	.credit-poster {
-		flex: 0 0 min(38%, 13rem);
-		min-width: 0;
-		--card-ratio: 2 / 3;
-	}
-	.credit-copy {
-		min-width: 0;
-		display: grid;
-		gap: 0.65rem;
-	}
-	.credit-copy h3 {
-		font-size: clamp(1.35rem, 3vw, 2.4rem);
-		line-height: 1.15;
-		overflow-wrap: anywhere;
-	}
-	.credit-copy a:hover {
-		text-decoration: underline;
-	}
-	.credit-meta {
-		color: var(--jf-ink-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.1em;
-		font-size: 0.72rem;
-	}
-	.synopsis {
-		display: -webkit-box;
-		line-clamp: 4;
-		-webkit-line-clamp: 4;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
-		max-width: 52ch;
-		line-height: 1.55;
 	}
 	.credit-catalog :global(.catalog-shell) {
 		padding: 0;
@@ -266,18 +171,28 @@
 
 	.credit-control {
 		display: inline-flex;
-		min-height: 2.5rem;
+		min-height: 2.75rem;
 		align-items: center;
-		padding-inline: 0.7rem;
-		border: 1px solid var(--border);
-		border-radius: 0.45rem;
-		color: var(--muted-foreground);
+		gap: 0.3rem;
+		padding-inline: 0.65rem;
+		border: 1px solid var(--jf-frame);
+		border-radius: 999px;
+		color: var(--jf-ink-muted);
 		font-size: 0.875rem;
+		font-weight: 600;
 		cursor: pointer;
 	}
-	.credit-control[aria-pressed='true'],
 	.credit-control:hover {
-		background: var(--muted);
+		border-color: var(--jf-frame-strong);
 		color: var(--foreground);
+	}
+	.credit-control[aria-pressed='true'] {
+		background: oklch(0.93 0.024 56);
+		border-color: oklch(0.93 0.024 56);
+		color: oklch(0.22 0.035 28);
+	}
+	.credit-control:focus-visible {
+		outline: 2px solid var(--foreground);
+		outline-offset: 3px;
 	}
 </style>

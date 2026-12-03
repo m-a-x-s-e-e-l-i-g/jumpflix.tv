@@ -5,6 +5,7 @@ import type { Actions, PageServerLoad } from './$types';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import {
 	getPersonInstagramHandles,
+	memberProfileKey,
 	personCredits,
 	removePersonClaim
 } from '$lib/server/person-profiles';
@@ -63,7 +64,7 @@ export const load: PageServerLoad = async ({ params, parent, locals, setHeaders 
 
 	if (linkedMemberId) {
 		setHeaders(publicCacheHeaders(true));
-		redirect(307, localizeHref(`/profile/${linkedMemberId}`));
+		redirect(307, localizeHref(`/profile/${memberProfileKey(linkedMemberId, slug)}`));
 	}
 
 	const [content, instagramHandles] = await Promise.all([

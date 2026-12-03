@@ -1,4 +1,5 @@
 import { slugify } from '$lib/tv/slug';
+import { z } from 'zod';
 import type { ContentItem } from '$lib/tv/types';
 import type { createSupabaseServiceClient } from './supabaseClient';
 
@@ -6,6 +7,11 @@ type PersonRoles = {
 	creator: boolean;
 	athlete: boolean;
 };
+
+export function memberProfileKey(userId: string, personSlug?: string) {
+	// UUID-shaped credit slugs share the namespace with existing member IDs.
+	return personSlug && !z.uuid().safeParse(personSlug).success ? personSlug : userId;
+}
 
 export function personCredits(slug: string, content: ContentItem[]) {
 	const displayNameCounts = new Map<string, number>();

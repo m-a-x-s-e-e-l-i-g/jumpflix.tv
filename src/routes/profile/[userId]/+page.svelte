@@ -19,7 +19,7 @@
 	let { data, form }: PageProps = $props();
 	const slots = [1, 2, 3, 4];
 	const number = new Intl.NumberFormat(getLocale());
-	const profileHref = $derived(localizeHref(`/profile/${data.userId}`));
+	const profileHref = $derived(localizeHref(`/profile/${data.profileKey}`));
 	const statsHref = $derived(localizeHref(`/stats/${data.userId}`));
 	const filmSearch = $derived(data.query ? `&q=${encodeURIComponent(data.query)}` : '');
 	const instagramHandles = $derived([

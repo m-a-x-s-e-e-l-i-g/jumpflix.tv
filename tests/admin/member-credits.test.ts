@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { personCredits } from '../../src/lib/server/person-profiles';
+import { memberProfileKey, personCredits } from '../../src/lib/server/person-profiles';
 import type { Movie } from '../../src/lib/tv/types';
 
 test('member credits reuse catalog people matching and preserve both roles', () => {
@@ -29,4 +29,11 @@ test('member credits reuse catalog people matching and preserve both roles', () 
 	assert.deepEqual(result.filtered, [made, featured]);
 	assert.deepEqual(result.roles, { creator: true, athlete: true });
 	assert.deepEqual(personCredits('missing', [made, featured]).filtered, []);
+});
+
+test('claimed member URLs use credit slugs and reserve UUIDs for member IDs', () => {
+	const memberId = 'c4155cd4-078d-48ef-a63f-9490d6ee430a';
+	assert.equal(memberProfileKey(memberId, 'riley-park'), 'riley-park');
+	assert.equal(memberProfileKey(memberId), memberId);
+	assert.equal(memberProfileKey(memberId, '4e870421-b942-48af-a93d-ed4b6e970d9c'), memberId);
 });

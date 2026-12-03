@@ -5,6 +5,7 @@ import { suggestPeopleNames } from '$lib/server/people-suggest';
 import { fetchAllContent } from '$lib/server/content-service';
 import {
 	getPersonInstagramHandles,
+	memberProfileKey,
 	personCredits,
 	removePersonClaim
 } from '$lib/server/person-profiles';
@@ -13,6 +14,7 @@ import { memberDetails } from '$lib/server/member-details';
 import { loadApprovedContributions } from '$lib/server/user-xp';
 import { calculateUserXp } from '$lib/xp';
 import { getEpisodeUrl, getUrlForItem, slugify } from '$lib/tv/slug';
+import { localizeHref } from '$lib/paraglide/runtime';
 import type { Actions, PageServerLoad } from './$types';
 
 const uuid = z.uuid();
@@ -70,11 +72,36 @@ function episodeCard(episode: EpisodeRow) {
 	};
 }
 
-export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) => {
+async function resolveMemberProfile(
+	service: ReturnType<typeof createSupabaseServiceClient>,
+	key: string
+) {
+	const isUuid = uuid.safeParse(key).success;
+	if (!isUuid && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(key)) return null;
+	const { data: verifiedClaim, error: lookupError } = await service
+		.from('profile_claims')
+		.select('user_id, person_slug, person_name')
+		.eq(isUuid ? 'user_id' : 'person_slug', key)
+		.eq('status', 'approved')
+		.maybeSingle();
+	if (lookupError) {
+		console.error('[profile] Could not resolve credit slug:', lookupError.message);
+		error(503, 'This profile is temporarily unavailable.');
+	}
+	const userId = isUuid ? key : verifiedClaim?.user_id;
+	return userId ? { userId, verifiedClaim } : null;
+}
+
+export const load: PageServerLoad = async ({ params, locals, request, url, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, follow' });
-	const userId = params.userId.toLowerCase();
-	if (!uuid.safeParse(userId).success) error(404, 'Member not found');
-	if (params.userId !== userId) redirect(308, `/profile/${userId}`);
+	const service = createSupabaseServiceClient();
+	const profile = await resolveMemberProfile(service, params.userId.toLowerCase());
+	if (!profile) error(404, 'Member not found');
+	const { userId, verifiedClaim } = profile;
+	const profileKey = memberProfileKey(userId, verifiedClaim?.person_slug);
+	if (request.method !== 'POST' && params.userId !== profileKey) {
+		redirect(307, localizeHref(`/profile/${profileKey}`) + url.search);
+	}
 	const { user } = await locals.safeGetSession();
 	const isOwner = user?.id === userId;
 	const supabase = locals.supabase;
@@ -93,13 +120,15 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 			.order('id')
 			.limit(20);
 
-	const service = createSupabaseServiceClient();
-	let claimQuery = service
-		.from('profile_claims')
-		.select('person_slug, person_name, status')
-		.eq('user_id', userId)
-		.order('created_at');
-	if (!isOwner) claimQuery = claimQuery.eq('status', 'approved');
+	const claimQuery =
+		isOwner && !verifiedClaim
+			? service
+					.from('profile_claims')
+					.select('person_slug, person_name, status')
+					.eq('user_id', userId)
+					.neq('status', 'approved')
+					.order('created_at')
+			: null;
 	let listQuery = supabase
 		.from('profile_lists')
 		.select(
@@ -161,7 +190,6 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 	const ratings = Number(stats.ratings_count) || 0;
 	const reviews = Number(stats.reviews_count) || 0;
 
-	const verifiedClaim = claims.data?.find(({ status }) => status === 'approved');
 	const credits = verifiedClaim
 		? await Promise.all([
 				fetchAllContent().catch(() => null),
@@ -183,6 +211,7 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 
 	return {
 		userId,
+		profileKey,
 		isOwner,
 		details: memberDetails((isOwner ? user : publicMember?.data.user)?.user_metadata),
 		displayName:
@@ -210,7 +239,7 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 			return card ? [{ slot, card }] : [];
 		}),
 		lists: lists.data ?? [],
-		claims: verifiedClaim ? [] : (claims.data ?? []),
+		claims: claims?.data ?? [],
 		credits,
 		canClaimCredits,
 		query,
@@ -239,10 +268,13 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
 	};
 };
 
-async function requireOwner(locals: App.Locals, userId: string) {
+async function requireOwner(locals: App.Locals, profileKey: string) {
 	const { user } = await locals.safeGetSession();
-	if (!user || user.id !== userId.toLowerCase())
-		error(403, 'Only the profile owner can edit this page.');
+	const key = profileKey.toLowerCase();
+	const userId = uuid.safeParse(key).success
+		? key
+		: user && (await resolveMemberProfile(createSupabaseServiceClient(), key))?.userId;
+	if (!user || user.id !== userId) error(403, 'Only the profile owner can edit this page.');
 	return user.id;
 }
 
@@ -285,7 +317,7 @@ export const actions: Actions = {
 			return fail(500, { draft, message: 'Your profile could not be saved. Please try again.' });
 		return { message: 'Profile updated.' };
 	},
-	unlink: async ({ locals, params, request }) => {
+	unlink: async ({ locals, params, request, url }) => {
 		const userId = await requireOwner(locals, params.userId);
 		const slug = (await request.formData()).get('person_slug');
 		if (typeof slug !== 'string' || !slug || slugify(slug) !== slug) {
@@ -297,6 +329,15 @@ export const actions: Actions = {
 			return fail(409, {
 				message: 'Your linked credits have changed. Refresh the page to see the current link.'
 			});
+		if (!uuid.safeParse(params.userId).success) {
+			const query = url.searchParams.get('q');
+			redirect(
+				303,
+				localizeHref(`/profile/${userId}`) +
+					(query ? `?q=${encodeURIComponent(query)}` : '') +
+					'#credits'
+			);
+		}
 		return { message: 'Credits unlinked.' };
 	},
 	list: async ({ locals, params, request }) => {

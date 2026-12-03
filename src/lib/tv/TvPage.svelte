@@ -959,6 +959,7 @@
 								{/each}
 							</div>
 						{/if}
+						{@render children?.()}
 					</div>
 				</div>
 			{:else}
@@ -1042,7 +1043,7 @@
 		</div>
 	{/if}
 </div>
-{#if !isDetailRoute}{@render children?.()}{/if}
+{#if !isDetailRoute && !isProfileRoute}{@render children?.()}{/if}
 {#if $showPlayer}
 	{#if PlayerModalComponent}
 		<PlayerModalComponent

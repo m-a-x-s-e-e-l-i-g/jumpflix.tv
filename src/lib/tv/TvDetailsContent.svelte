@@ -1665,7 +1665,7 @@
 									<div class="detail-review-meta">
 										<div class="detail-review-meta-main">
 											{#if authorName}
-												<a href={`/stats/${r.user_id}`} class="detail-review-author-link"
+											<a href={`/profile/${r.user_id}`} class="detail-review-author-link"
 													>{authorLabel}</a
 												>
 											{:else}

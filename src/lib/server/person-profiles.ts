@@ -1,4 +1,5 @@
 import { slugify } from '$lib/tv/slug';
+import type { createSupabaseServiceClient } from './supabaseClient';
 
 type MaybeArray = string[] | null | undefined;
 
@@ -362,12 +363,19 @@ export function isMissingPersonProfilesTableError(error: unknown): boolean {
 }
 
 export async function movePersonProfile(
-	supabase: any,
+	supabase: ReturnType<typeof createSupabaseServiceClient>,
 	opts: { fromName: string; toName: string }
 ): Promise<void> {
 	const fromSlug = slugify(opts.fromName);
 	const toSlug = slugify(opts.toName);
 	if (!fromSlug || !toSlug || fromSlug === toSlug) return;
+	const { error: claimError } = await supabase.rpc('move_profile_claims', {
+		from_slug: fromSlug,
+		to_slug: toSlug,
+		new_name: opts.toName.trim() || toSlug
+	});
+	if (claimError) throw new Error(claimError.message);
+
 
 	const { data, error } = await supabase
 		.from('person_profiles')

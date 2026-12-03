@@ -1,8 +1,8 @@
 import { toCatalogSummary } from '$lib/tv/catalog-summary';
 import { getContentServiceStatus } from '$lib/server/content-service';
 import { publicCacheHeaders } from '$lib/server/public-cache';
-import type { PageServerLoad } from './$types';
-import { createSupabaseClient } from '$lib/server/supabaseClient';
+import type { Actions, PageServerLoad } from './$types';
+import { createSupabaseClient, createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { fetchAllContent } from '$lib/server/content-service';
 import {
 	isMissingPersonProfilesTableError,
@@ -10,7 +10,7 @@ import {
 } from '$lib/server/person-profiles';
 import type { ContentItem } from '$lib/tv/types';
 import { slugify } from '$lib/tv/slug';
-import { error, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 
 function safeDecodeURIComponent(value: string): string {
 	try {
@@ -25,14 +25,7 @@ type PersonRoles = {
 	athlete: boolean;
 };
 
-export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
-	const rawParam = typeof params.slug === 'string' ? safeDecodeURIComponent(params.slug) : '';
-	const slug = slugify(rawParam);
-	if (!slug) throw error(404, 'Person not found');
-	if (rawParam !== slug) throw redirect(301, `/people/${slug}`);
-
-	const [parentData, content] = await Promise.all([parent(), fetchAllContent()]);
-
+function personCredits(slug: string, content: ContentItem[]) {
 	const displayNameCounts = new Map<string, number>();
 	const includedKeys = new Set<string>();
 	const filtered: ContentItem[] = [];
@@ -92,7 +85,17 @@ export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
 		creator: hasCreator,
 		athlete: hasAthlete
 	};
+	return { filtered, name, roles };
+}
 
+export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
+	const rawParam = safeDecodeURIComponent(params.slug);
+	const slug = slugify(rawParam);
+	if (!slug) throw error(404, 'Person not found');
+	if (rawParam !== slug) throw redirect(301, `/people/${slug}`);
+
+	const [parentData, content] = await Promise.all([parent(), fetchAllContent()]);
+	const { filtered, name, roles } = personCredits(slug, content);
 	let instagramHandles: string[] = [];
 	try {
 		const supabase = createSupabaseClient();
@@ -113,8 +116,121 @@ export const load: PageServerLoad = async ({ params, parent, setHeaders }) => {
 		console.warn('[people] Failed to initialize person profiles query:', profileError);
 	}
 
-	const isAuthenticated = Boolean((parentData as any)?.session || (parentData as any)?.user);
-	setHeaders(publicCacheHeaders(isAuthenticated, Boolean(getContentServiceStatus().lastError)));
+	let linkedMemberId: string | null = null;
+	let ownClaimStatus: 'pending' | 'approved' | 'rejected' | null = null;
+	let claimsAvailable = false;
+	try {
+		const supabase = createSupabaseServiceClient();
+		const [approved, own] = await Promise.all([
+			supabase
+				.from('profile_claims')
+				.select('user_id')
+				.eq('person_slug', slug)
+				.eq('status', 'approved')
+				.maybeSingle(),
+			parentData.user
+				? supabase
+						.from('profile_claims')
+						.select('status')
+						.eq('person_slug', slug)
+						.eq('user_id', parentData.user.id)
+						.maybeSingle()
+				: null
+		]);
+		if (approved.error || own?.error)
+			throw new Error(approved.error?.message ?? own?.error?.message);
+		linkedMemberId = approved.data?.user_id ?? null;
+		ownClaimStatus = own?.data?.status ?? null;
+		claimsAvailable = true;
+	} catch (claimError) {
+		console.warn('[people] Claims unavailable:', claimError);
+	}
 
-	return { content: filtered.map(toCatalogSummary), name, slug, roles, instagramHandles };
+	setHeaders(
+		publicCacheHeaders(
+			Boolean(parentData.session || parentData.user || linkedMemberId),
+			!claimsAvailable || Boolean(getContentServiceStatus().lastError)
+		)
+	);
+
+	return {
+		content: filtered.map(toCatalogSummary),
+		name,
+		slug,
+		roles,
+		instagramHandles,
+		linkedMemberId,
+		ownClaimStatus,
+		claimsAvailable
+	};
+};
+
+export const actions: Actions = {
+	claim: async ({ locals, params, request }) => {
+		const { user } = await locals.safeGetSession();
+		if (!user) return fail(401, { message: 'Sign in to claim your credits.' });
+		const slug = slugify(params.slug);
+		if (!slug || slug !== params.slug) return fail(404, { message: 'Person not found.' });
+		const form = await request.formData();
+		const command = form.get('command');
+		const supabase = createSupabaseServiceClient();
+
+		if (command === 'withdraw' || command === 'unlink' || command === 'dismiss') {
+			const status =
+				command === 'withdraw' ? 'pending' : command === 'unlink' ? 'approved' : 'rejected';
+			const result = await supabase
+				.from('profile_claims')
+				.delete()
+				.eq('person_slug', slug)
+				.eq('user_id', user.id)
+				.eq('status', status)
+				.select('id')
+				.maybeSingle();
+			if (result.error) {
+				console.error('[people] Claim removal failed:', result.error.message);
+				return fail(500, { message: 'We couldn’t remove the claim. Please try again.' });
+			}
+			if (!result.data)
+				return fail(409, {
+					message: 'Your claim has changed. Refresh the page to see its current status.'
+				});
+			return { message: command === 'unlink' ? 'Member profile unlinked.' : 'Claim removed.' };
+		}
+
+		const evidence = form.get('evidence');
+		if (
+			command !== 'submit' ||
+			typeof evidence !== 'string' ||
+			evidence.trim().length < 10 ||
+			evidence.trim().length > 1000
+		) {
+			return fail(400, { message: 'Enter 10–1000 characters that help verify your identity.' });
+		}
+		const { name } = personCredits(slug, await fetchAllContent());
+		const approved = await supabase
+			.from('profile_claims')
+			.select('id')
+			.eq('person_slug', slug)
+			.eq('status', 'approved')
+			.maybeSingle();
+		if (approved.error) {
+			console.error('[people] Claim lookup failed:', approved.error.message);
+			return fail(503, { message: 'Claims are temporarily unavailable.' });
+		}
+		if (approved.data)
+			return fail(409, { message: 'These credits are already linked to a member.' });
+		const result = await supabase.from('profile_claims').insert({
+			person_slug: slug,
+			person_name: name,
+			user_id: user.id,
+			evidence: evidence.trim()
+		});
+		if (result.error?.code === '23505')
+			return fail(409, { message: 'You already have a claim for these credits.' });
+		if (result.error) {
+			console.error('[people] Claim submission failed:', result.error.message);
+			return fail(500, { message: 'We couldn’t submit the claim. Please try again.' });
+		}
+		return { message: 'Claim submitted for review.' };
+	}
 };

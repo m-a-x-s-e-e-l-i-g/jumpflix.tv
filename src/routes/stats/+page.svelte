@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { countUp } from '$lib/actions/countUp';
 	import * as m from '$lib/paraglide/messages';
+	import { localizeHref } from '$lib/paraglide/runtime';
 	import {
 		IconCalendarStats,
 		IconReceiptEuro,
@@ -543,7 +544,7 @@
 						{#each data.topContributors as row (row.user_id)}
 							<tr>
 								<td class="py-2 pr-4">
-									<a href={`/stats/${row.user_id}`} class="stats-link font-medium">
+									<a href={localizeHref(`/profile/${row.user_id}`)} class="stats-link font-medium">
 										{row.username}
 									</a>
 								</td>

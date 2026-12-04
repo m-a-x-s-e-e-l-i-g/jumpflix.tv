@@ -7,6 +7,7 @@ import {
 } from '../../src/lib/tv/video-discovery';
 import {
 	fetchMovieVideoMetadata,
+	fetchYouTubeImportMetadata,
 	youtubeUploadDate,
 	vimeoUploadDate
 } from '../../src/lib/server/video-metadata';
@@ -45,6 +46,49 @@ test('provider upload date is imported, rather than release year or publish fall
 		undefined
 	);
 	assert.equal(youtubeUploadDate('unavailable or consent page', movie.videoId!), undefined);
+});
+
+test('Add Movie imports full YouTube metadata when the watch response matches the requested video', async () => {
+	const id = movie.videoId!;
+	const metadata = await fetchYouTubeImportMetadata(id, async (input) => {
+		assert.equal(new URL(String(input)).pathname, '/watch');
+		return new Response(html(id, { uploadDate: upload }));
+	});
+	assert.equal(metadata?.title, 'Braces { and escaped "quotes" }');
+	assert.equal(metadata?.publishedAt, upload);
+	assert.equal(metadata?.partial, false);
+});
+
+test('Add Movie falls back to oEmbed when the YouTube watch page contains no video details', async () => {
+	const id = movie.videoId!;
+	const metadata = await fetchYouTubeImportMetadata(id, async (input) => {
+		const url = new URL(String(input));
+		if (url.pathname === '/watch') {
+			return new Response(
+				'<script>var ytInitialPlayerResponse = {"playabilityStatus":{"status":"LOGIN_REQUIRED"}};</script>'
+			);
+		}
+		assert.equal(url.pathname, '/oembed');
+		assert.equal(url.searchParams.get('url'), `https://www.youtube.com/watch?v=${id}`);
+		return Response.json({ title: '&quot;Example&quot; &amp; edit', author_name: 'Example crew' });
+	});
+	assert.deepEqual(metadata, {
+		title: '"Example" & edit',
+		description: '',
+		author: 'Example crew',
+		lengthSeconds: 0,
+		publishedAt: '',
+		partial: true
+	});
+});
+
+test('Add Movie leaves an unavailable video unfilled if neither YouTube response has usable details', async () => {
+	const metadata = await fetchYouTubeImportMetadata(movie.videoId!, async (input) => {
+		return new URL(String(input)).pathname === '/watch'
+			? new Response(html('2TJurAP9l-Q', { uploadDate: upload }))
+			: new Response(null, { status: 404 });
+	});
+	assert.equal(metadata, null);
 });
 
 test('Vimeo dates require the matching video and preserve its calendar date', () => {

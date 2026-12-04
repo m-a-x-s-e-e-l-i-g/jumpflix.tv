@@ -1,8 +1,8 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '$lib/server/admin';
-
-import { extractYouTubePlayerResponse, youtubeUploadDate } from '$lib/server/video-metadata';
+import { fetchYouTubeImportMetadata } from '$lib/server/video-metadata';
+import { isYouTubeVideoId } from '$lib/youtube-thumbnails';
 
 function inferYearFromIsoDate(isoDate: string): string {
 	const clean = isoDate.trim();
@@ -24,39 +24,16 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	requireAdmin(user);
 
 	const videoId = url.searchParams.get('videoId')?.trim();
-	if (!videoId) throw error(400, 'Missing videoId');
+	if (!videoId || !isYouTubeVideoId(videoId)) throw error(400, 'Invalid YouTube video ID.');
 
-	let html: string;
-	try {
-		const res = await fetch(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, {
-			headers: { 'user-agent': 'Mozilla/5.0 (compatible; JumpFlixAdminBot/1.0)' }
-		});
-		if (!res.ok) throw new Error(`HTTP ${res.status}`);
-		html = await res.text();
-	} catch (err: unknown) {
-		const msg = err instanceof Error ? err.message : 'unknown error';
-		throw error(502, `Could not fetch YouTube page: ${msg}`);
-	}
-
-	const player = extractYouTubePlayerResponse(html);
-	const details = player?.videoDetails;
-	if (!details || typeof details !== 'object') {
-		throw error(502, 'Could not extract video details from YouTube page');
-	}
-
-	const d = details as Record<string, unknown>;
-	const lengthSeconds = Number(d.lengthSeconds) || 0;
-
-	const publishedAt = youtubeUploadDate(html, videoId) || '';
-	const year = publishedAt ? inferYearFromIsoDate(publishedAt) : '';
-
+	const metadata = await fetchYouTubeImportMetadata(videoId);
+	if (!metadata)
+		throw error(502, 'YouTube did not return video details. Try again or fill them in below.');
+	const { lengthSeconds, ...fields } = metadata;
 	return json({
-		title: String(d.title || ''),
-		description: String(d.shortDescription || ''),
-		year,
+		...fields,
+		year: inferYearFromIsoDate(fields.publishedAt),
 		duration: formatDurationRoundedToMinutes(lengthSeconds),
-		author: String(d.author || ''),
-		videoId: String(d.videoId || videoId),
-		publishedAt
+		videoId
 	});
 };

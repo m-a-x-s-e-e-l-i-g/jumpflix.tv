@@ -16,21 +16,25 @@ test('uploads a portrait WebP to Bunny with an immutable checksum-based URL', as
 		publicUrl: 'https://cdn.example.test',
 		accessKey: 'storage-secret'
 	};
-	const put = t.mock.method(globalThis, 'fetch', async (url, init) => {
-		const headers = new Headers(init.headers);
-		const bytes = Buffer.from(init.body as Uint8Array);
-		const checksum = createHash('sha256').update(bytes).digest('hex');
-		const { width, height, format } = await sharp(bytes).metadata();
-		assert.deepEqual({ width, height, format }, { width: 1024, height: 1536, format: 'webp' });
-		assert.equal(init.method, 'PUT');
-		assert.equal(headers.get('accesskey'), storage.accessKey);
-		assert.equal(headers.get('checksum'), checksum.toUpperCase());
-		assert.equal(
-			String(url),
-			`${storage.storageUrl}/images/posters/film-${checksum.slice(0, 20)}.webp`
-		);
-		return new Response(null, { status: 201 });
-	});
+	const put = t.mock.method(
+		globalThis,
+		'fetch',
+		async (url: URL | RequestInfo, init?: RequestInit) => {
+			const headers = new Headers(init?.headers);
+			const bytes = Buffer.from(init?.body as Uint8Array);
+			const checksum = createHash('sha256').update(bytes).digest('hex');
+			const { width, height, format } = await sharp(bytes).metadata();
+			assert.deepEqual({ width, height, format }, { width: 1024, height: 1536, format: 'webp' });
+			assert.equal(init?.method, 'PUT');
+			assert.equal(headers.get('accesskey'), storage.accessKey);
+			assert.equal(headers.get('checksum'), checksum.toUpperCase());
+			assert.equal(
+				String(url),
+				`${storage.storageUrl}/images/posters/film-${checksum.slice(0, 20)}.webp`
+			);
+			return new Response(null, { status: 201 });
+		}
+	);
 	const posterUrl = await uploadPoster(storage, image, 'film');
 	assert.match(
 		posterUrl,

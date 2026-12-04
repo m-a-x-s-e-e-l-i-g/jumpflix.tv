@@ -65,12 +65,10 @@ export async function generatePoster(
 		prompt: input.includeTitle
 			? `make movie poster sized image, include the movie title "${title}" as part of the poster design, preserve other important existing visual elements, no borders or frames around the poster, don't add any other text.`
 			: posterPrompt,
-		model: 'gpt-image-1.5',
+		model: 'gpt-image-2.6-flare',
 		n: 1,
 		size: '1024x1536',
-		quality: 'auto',
-		background: 'auto',
-		input_fidelity: 'high',
+		quality: 'medium',
 		output_format: 'webp'
 	});
 	const image = result.data?.[0]?.b64_json;

@@ -1,4 +1,5 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { requireAdmin } from '$lib/server/admin';
@@ -7,11 +8,34 @@ import { importSpotifyTracklistFromYouTube } from '$lib/server/tracklist-import.
 import { invalidateContentCache } from '$lib/server/content-service';
 import { fetchPlaylistItems, type PlaylistItem } from '$lib/server/youtube-playlist.server';
 import { fetchMovieVideoMetadata } from '$lib/server/video-metadata';
+import { linkSubmissionTitle, videoSourceUrl } from '$lib/server/video-submissions';
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	const { user } = await locals.safeGetSession();
 	requireAdmin(user);
-	return {};
+	const submissionId = url.searchParams.get('submission');
+	if (submissionId === null) return { submission: null };
+	setHeaders({ 'cache-control': 'private, no-store' });
+	const id = z.uuid().safeParse(submissionId);
+	if (!id.success) error(404, 'Submission not found.');
+	const result = await createSupabaseServiceClient()
+		.from('video_submissions')
+		.select('id, title, source')
+		.eq('id', id.data)
+		.eq('status', 'approved')
+		.maybeSingle();
+	if (result.error) error(503, 'Could not load this submission. Try again.');
+	if (!result.data) error(404, 'This submission is no longer waiting to be added.');
+	const { title, source } = result.data;
+	const sourceUrl = source ? videoSourceUrl(source) : null;
+	return {
+		submission: {
+			id: result.data.id,
+			title: source && title === linkSubmissionTitle ? null : title,
+			sourceUrl,
+			sourceNote: sourceUrl ? null : source
+		}
+	};
 };
 
 function parseArrayInput(input: string): string[] {
@@ -90,8 +114,8 @@ function parseSeasonDrafts(form: FormData): SeasonDraft[] {
 						const customName = String(item?.customName || '').trim() || null;
 						const excludedVideoIds = Array.isArray(item?.excludedVideoIds)
 							? item.excludedVideoIds
-								.map((id) => String(id).trim())
-								.filter((id) => /^[A-Za-z0-9_-]{6,}$/.test(id))
+									.map((id) => String(id).trim())
+									.filter((id) => /^[A-Za-z0-9_-]{6,}$/.test(id))
 							: [];
 						return {
 							playlistId,
@@ -122,11 +146,13 @@ function parseSeasonDrafts(form: FormData): SeasonDraft[] {
 }
 
 export const actions: Actions = {
-	save: async ({ request, locals }) => {
+	save: async ({ request, locals, url }) => {
 		const { user } = await locals.safeGetSession();
 		requireAdmin(user);
 
 		const form = await request.formData();
+		const submissionId = z.uuid().nullable().safeParse(url.searchParams.get('submission'));
+		if (!submissionId.success) return fail(400, { message: 'Invalid submission.' });
 
 		const title = String(form.get('title') || '').trim();
 		if (!title) return fail(400, { message: 'Title is required' });
@@ -136,7 +162,9 @@ export const actions: Actions = {
 		const slugInput = String(form.get('slug') || '').trim();
 		const slug = slugInput || defaultSlug;
 
-		const providerInput = String(form.get('provider') || '').trim().toLowerCase();
+		const providerInput = String(form.get('provider') || '')
+			.trim()
+			.toLowerCase();
 		let normalizedProvider: string | null = providerInput || null;
 
 		let youtubeVideoId = String(form.get('video_id') || '').trim() || null;
@@ -158,7 +186,8 @@ export const actions: Actions = {
 			if (youtubeVideoId && !vimeoId) normalizedProvider = 'youtube';
 			if (streamUrl) {
 				if (/\.m3u8(?:$|[?#])/i.test(streamUrl)) normalizedProvider = 'hls';
-				else if (/(bunnycdn|b-cdn|mediadelivery|bunny)/i.test(streamUrl)) normalizedProvider = 'bunny';
+				else if (/(bunnycdn|b-cdn|mediadelivery|bunny)/i.test(streamUrl))
+					normalizedProvider = 'bunny';
 				else normalizedProvider = 'direct';
 			}
 		}
@@ -168,35 +197,43 @@ export const actions: Actions = {
 		let videoMetadata = null;
 		try {
 			videoMetadata = await fetchMovieVideoMetadata({
-				id: 0, slug, type: 'movie', title, paid: form.get('paid') === 'true',
-				videoId: youtubeVideoId ?? undefined, vimeoId: vimeoId ?? undefined,
-				streamUrl: streamUrl ?? undefined
-			});
-		} catch { /* Missing provider metadata must not prevent saving a film. */ }
-
-		const { data, error } = await supabase
-			.from('media_items')
-			.insert({
+				id: 0,
 				slug,
 				type: 'movie',
 				title,
-				description: String(form.get('description') || '').trim() || null,
-				year,
-				duration: String(form.get('duration') || '').trim() || null,
-				video_id: youtubeVideoId,
-				vimeo_id: vimeoId,
-				video_metadata: videoMetadata,
-				thumbnail: String(form.get('thumbnail') || '').trim() || null,
-				blurhash: String(form.get('blurhash') || '').trim() || null,
 				paid: form.get('paid') === 'true',
-				provider: normalizedProvider,
-				external_url: String(form.get('external_url') || '').trim() || null,
-				stream_url: streamUrl,
-				trakt: String(form.get('trakt') || '').trim() || null,
-				creators: parseArrayInput(String(form.get('creators') || '')),
-				starring: parseArrayInput(String(form.get('starring') || ''))
+				videoId: youtubeVideoId ?? undefined,
+				vimeoId: vimeoId ?? undefined,
+				streamUrl: streamUrl ?? undefined
+			});
+		} catch {
+			/* Missing provider metadata must not prevent saving a film. */
+		}
+
+		const { data, error } = await supabase
+			.rpc('save_catalog_entry', {
+				submission_id: submissionId.data,
+				entry: {
+					slug,
+					type: 'movie',
+					title,
+					description: String(form.get('description') || '').trim() || null,
+					year,
+					duration: String(form.get('duration') || '').trim() || null,
+					video_id: youtubeVideoId,
+					vimeo_id: vimeoId,
+					video_metadata: videoMetadata,
+					thumbnail: String(form.get('thumbnail') || '').trim() || null,
+					blurhash: String(form.get('blurhash') || '').trim() || null,
+					paid: form.get('paid') === 'true',
+					provider: normalizedProvider,
+					external_url: String(form.get('external_url') || '').trim() || null,
+					stream_url: streamUrl,
+					trakt: String(form.get('trakt') || '').trim() || null,
+					creators: parseArrayInput(String(form.get('creators') || '')),
+					starring: parseArrayInput(String(form.get('starring') || ''))
+				}
 			})
-			.select()
 			.single();
 
 		if (error) {
@@ -206,12 +243,11 @@ export const actions: Actions = {
 		// Best-effort: auto-import Spotify-backed tracklist from YouTube metadata.
 		// Never block saving the movie on this step.
 		try {
-			const ytId = String((data as any)?.video_id ?? '').trim();
-			if (ytId) {
+			if (youtubeVideoId) {
 				await importSpotifyTracklistFromYouTube({
 					supabase,
-					movieId: Number((data as any).id),
-					youtubeVideoId: ytId
+					movieId: data.id,
+					youtubeVideoId
 				});
 			}
 		} catch {
@@ -224,11 +260,13 @@ export const actions: Actions = {
 		redirect(302, `/movie/${data.slug}`);
 	},
 
-	savePlaylistSeries: async ({ request, locals }) => {
+	savePlaylistSeries: async ({ request, locals, url }) => {
 		const { user } = await locals.safeGetSession();
 		requireAdmin(user);
 
 		const form = await request.formData();
+		const submissionId = z.uuid().nullable().safeParse(url.searchParams.get('submission'));
+		if (!submissionId.success) return fail(400, { message: 'Invalid submission.' });
 
 		const title = String(form.get('title') || '').trim();
 		if (!title) return fail(400, { message: 'Title is required' });
@@ -245,62 +283,42 @@ export const actions: Actions = {
 
 		const supabase = createSupabaseServiceClient();
 
-		// 1. Create the series media item
 		const { data: series, error: seriesError } = await supabase
-			.from('media_items')
-			.insert({
-				slug,
-				type: 'series',
-				title,
-				description: String(form.get('description') || '').trim() || null,
-				year,
-				thumbnail: String(form.get('thumbnail') || '').trim() || null,
-				blurhash: String(form.get('blurhash') || '').trim() || null,
-				paid: form.get('paid') === 'true',
-				provider: 'youtube',
-				creators: parseArrayInput(String(form.get('creators') || '')),
-				starring: parseArrayInput(String(form.get('starring') || ''))
+			.rpc('save_catalog_entry', {
+				submission_id: submissionId.data,
+				entry: {
+					slug,
+					type: 'series',
+					title,
+					description: String(form.get('description') || '').trim() || null,
+					year,
+					thumbnail: String(form.get('thumbnail') || '').trim() || null,
+					blurhash: String(form.get('blurhash') || '').trim() || null,
+					paid: form.get('paid') === 'true',
+					provider: 'youtube',
+					creators: parseArrayInput(String(form.get('creators') || '')),
+					starring: parseArrayInput(String(form.get('starring') || ''))
+				},
+				seasons: seasons.map((season, index) => ({
+					season_number: index + 1,
+					playlist_id: season.playlistId,
+					custom_name: season.customName
+				}))
 			})
-			.select()
 			.single();
 
 		if (seriesError) {
 			return fail(400, { message: seriesError.message });
 		}
 
-		// 2. Create all requested seasons
-		const seasonRows = seasons.map((season, index) => ({
-			series_id: Number(series.id),
-			season_number: index + 1,
-			playlist_id: season.playlistId,
-			custom_name: season.customName
-		}));
+		const seasonsByNumber = new Map(
+			series.created_seasons.map((season) => [season.season_number, season.id])
+		);
 
-		const { data: createdSeasons, error: seasonError } = await supabase
-			.from('series_seasons')
-			.insert(seasonRows)
-			.select()
-			.order('season_number', { ascending: true });
-
-		if (seasonError) {
-			// Roll back the series if season creation fails
-			await supabase.from('media_items').delete().eq('id', series.id);
-			return fail(400, { message: `Failed to create season: ${seasonError.message}` });
-		}
-
-		const seasonsByNumber = new Map<number, { id: number; season_number: number }>();
-		for (const createdSeason of createdSeasons ?? []) {
-			const seasonNumber = Number((createdSeason as { season_number: unknown }).season_number);
-			const seasonId = Number((createdSeason as { id: unknown }).id);
-			if (Number.isFinite(seasonNumber) && Number.isFinite(seasonId)) {
-				seasonsByNumber.set(seasonNumber, { id: seasonId, season_number: seasonNumber });
-			}
-		}
-
-		// 3. Sync episodes from each playlist (best-effort)
+		// Sync episodes from each playlist (best-effort)
 		for (const [index, season] of seasons.entries()) {
-			const seasonRecord = seasonsByNumber.get(index + 1);
-			if (!seasonRecord) continue;
+			const seasonId = seasonsByNumber.get(index + 1);
+			if (seasonId === undefined) continue;
 
 			try {
 				const playlistItems = await fetchPlaylistItems(season.playlistId);
@@ -310,7 +328,7 @@ export const actions: Actions = {
 				if (items.length === 0) continue;
 
 				const episodes = items.map((item, episodeIndex) => ({
-					season_id: seasonRecord.id,
+					season_id: seasonId,
 					episode_number: episodeIndex + 1,
 					video_id: item.id,
 					title: item.title,

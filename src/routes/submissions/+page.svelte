@@ -8,7 +8,12 @@
 	const tabs = $derived([
 		{ status: 'pending', label: 'Pending review' },
 		{ status: 'added', label: 'Added to catalog' },
-		...(data.canReview ? [{ status: 'declined', label: 'Declined' }] : [])
+		...(data.canReview
+			? [
+					{ status: 'approved', label: 'Approved' },
+					{ status: 'declined', label: 'Declined' }
+				]
+			: [])
 	]);
 	const calendar = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 	const fieldClass = 'w-full rounded-lg border border-border bg-background px-3 py-2.5 text-base';
@@ -95,15 +100,15 @@
 									class="mt-1 flex flex-wrap items-end gap-2"
 								>
 									<input type="hidden" name="id" value={submission.id} />
-									{#if submission.needsTitle}
-										<label class="grid w-full gap-1.5 text-sm">
-											Public title
-											<input class={fieldClass} name="public_title" maxlength="160" />
-										</label>
-									{/if}
-									<button class={actionClass} name="status" value="added">Mark as added</button>
+									<button class={actionClass} name="status" value="approved">Approve</button>
 									<button class={actionClass} name="status" value="declined">Decline</button>
 								</form>
+							{:else if data.canReview && data.status === 'approved'}
+								<a
+									class={`w-fit ${actionClass}`}
+									href={`${localizeHref('/admin/add-movie')}?submission=${submission.id}`}
+									>Open in Add Movie</a
+								>
 							{/if}
 						</li>
 					{/each}
@@ -111,10 +116,12 @@
 			{:else}
 				<p class="mt-5 border-y border-border py-8 text-muted-foreground">
 					{data.status === 'added'
-						? 'No submissions have been marked as added.'
-						: data.status === 'declined'
-							? 'No declined submissions on this page.'
-							: 'No submissions waiting for review.'}
+						? 'No submissions have been added to the catalog.'
+						: data.status === 'approved'
+							? 'No approved submissions waiting to be added.'
+							: data.status === 'declined'
+								? 'No declined submissions on this page.'
+								: 'No submissions waiting for review.'}
 				</p>
 			{/if}
 			{#if data.page > 1 || data.hasMore}

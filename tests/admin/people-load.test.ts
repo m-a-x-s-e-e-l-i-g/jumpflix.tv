@@ -183,7 +183,7 @@ test('Telegram alerts follow successful inserts, and failed delivery leaves a cl
 	assert.equal(alerts.length, 2);
 });
 
-test('public video queue excludes private data and only admins can review', async () => {
+test('only admins can open the approved queue and hand submissions off to Add Movie', async () => {
 	const queries: URL[] = [];
 	const source = 'https://youtu.be/example';
 	const row = { id: member.id, title: 'Video link submitted', created_at: '2026-12-04T08:00:00Z' };
@@ -193,43 +193,52 @@ test('public video queue excludes private data and only admins can review', asyn
 		assert.equal(url.pathname, '/rest/v1/video_submissions');
 		if (init?.method === 'PATCH') {
 			assert.equal(url.searchParams.get('status'), 'eq.pending');
-			assert.deepEqual(JSON.parse(String(init.body)), { status: 'added', title: 'A new film' });
+			assert.equal(url.searchParams.get('id'), `eq.${row.id}`);
+			assert.deepEqual(JSON.parse(String(init.body)), { status: 'approved' });
 			return Response.json([{ id: row.id }]);
 		}
-		return Response.json([{ ...row, source }]);
+		return Response.json([
+			{
+				...row,
+				source,
+				catalog_title: url.searchParams.get('status') === 'eq.added' ? 'Saved film' : null
+			}
+		]);
 	};
-	const url = new URL('/submissions?status=declined', origin);
-	const loadQueue = async (user: typeof admin | null) =>
+	const url = new URL('/submissions?status=approved', origin);
+	const loadQueue = async (user: typeof admin | null, queueUrl = url) =>
 		submissions.load({
 			...event(user),
-			url,
+			url: queueUrl,
 			setHeaders: (headers: Record<string, string>) =>
 				assert.equal(headers['cache-control'], 'private, no-store')
 		} as unknown as Parameters<typeof submissions.load>[0]);
 	const publicQueue = await loadQueue(null);
 	assert.equal(publicQueue?.status, 'pending');
-	assert.equal(queries[0].searchParams.get('select'), 'id,title,created_at');
-	assert.equal(queries[0].searchParams.get('title'), 'not.is.null');
-	assert.deepEqual(publicQueue?.submissions, [
-		{ ...row, source: null, sourceUrl: null, needsTitle: false }
-	]);
+	assert.equal(queries[0].searchParams.get('select'), 'id,title,catalog_title,created_at');
+	assert.equal(queries[0].searchParams.get('or'), '(title.not.is.null,catalog_title.not.is.null)');
+	assert.deepEqual(publicQueue?.submissions, [{ ...row, source: null, sourceUrl: null }]);
 	const adminQueue = await loadQueue(admin);
-	assert.equal(adminQueue?.status, 'declined');
+	assert.equal(adminQueue?.status, 'approved');
 	assert.equal(adminQueue?.submissions[0].sourceUrl, source);
-	assert.equal(adminQueue?.submissions[0].needsTitle, true);
+	const added = await loadQueue(null, new URL('/submissions?status=added', origin));
+	assert.equal(added?.submissions[0].title, 'Saved film');
 
 	const review = (user: typeof admin | null) =>
 		submissions.actions.review({
 			...event(user),
 			request: new Request(url, {
 				method: 'POST',
-				body: new URLSearchParams({ id: row.id, status: 'added', public_title: 'A new film' })
+				body: new URLSearchParams({ id: row.id, status: 'approved' })
 			})
 		} as Parameters<typeof submissions.actions.review>[0]);
 	await assert.rejects(async () => review(null), { status: 403 });
-	assert.equal(queries.length, 2);
-	assert.deepEqual(await review(admin), { reviewMessage: 'Marked as added.' });
 	assert.equal(queries.length, 3);
+	await assert.rejects(async () => review(admin), {
+		status: 303,
+		location: `/admin/add-movie?submission=${row.id}`
+	});
+	assert.equal(queries.length, 4);
 });
 
 test('video submission is saved before Telegram, and duplicates do not send alerts', async () => {

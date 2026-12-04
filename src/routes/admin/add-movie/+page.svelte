@@ -1,23 +1,27 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { onMount, untrack } from 'svelte';
+	import { localizeHref } from '$lib/paraglide/runtime';
 	import { cleanImportedDescription } from '$lib/tv/imported-description';
 	import {
 		getYouTubeThumbnailCandidates,
 		isLikelyMissingYouTubeThumbnail,
 		isYouTubeVideoId
 	} from '$lib/youtube-thumbnails';
-	import type { ActionData } from './$types';
+	import type { PageProps } from './$types';
 
-	let { form }: { form: ActionData } = $props();
+	let { data, form }: PageProps = $props();
+	const submission = untrack(() => data.submission);
+	const submissionQuery = submission ? `&submission=${submission.id}` : '';
 
 	// Source URL state (YouTube or Vimeo)
-	let sourceUrl = $state('');
+	let sourceUrl = $state(submission?.sourceUrl ?? '');
 	let fetchingMeta = $state(false);
 	let metaError = $state('');
 	let metaFetched = $state(false);
 
 	// Form fields
-	let title = $state('');
+	let title = $state(submission?.title ?? '');
 	let slug = $state('');
 	let slugTouched = $state(false);
 	let description = $state('');
@@ -31,7 +35,7 @@
 	let posterFilename = $state('');
 	let posterTouched = $state(false);
 	let blurhash = $state('');
-	let externalUrl = $state('');
+	let externalUrl = $state(submission?.sourceUrl ?? '');
 	let trakt = $state('');
 	let creators = $state('');
 	let starring = $state('');
@@ -89,14 +93,18 @@
 		year: string;
 		items: PlaylistItem[];
 	};
-	let detectedPlaylistId = $state('');
+	let detectedPlaylistId = $state(
+		submission?.sourceUrl && !extractVideoId(submission.sourceUrl)
+			? (extractPlaylistId(submission.sourceUrl) ?? '')
+			: ''
+	);
 	let playlistMeta = $state<PlaylistMeta | null>(null);
 	let fetchingPlaylist = $state(false);
 	let playlistError = $state('');
 	let playlistFetched = $state(false);
 	let normalizingPlaylist = $state(false);
 	let playlistNormalizeError = $state('');
-	let seriesTitle = $state('');
+	let seriesTitle = $state(submission?.title ?? '');
 	let seriesSlug = $state('');
 	let seriesSlugTouched = $state(false);
 	let seriesDescription = $state('');
@@ -134,13 +142,24 @@
 	let seriesGeneratedPosterSourceLabel = $state('');
 	let seriesIncludeTitleInPoster = $state(false);
 
+	onMount(() => {
+		if (!submission) return;
+		updateSlug();
+		if (detectedPlaylistId) {
+			void fetchPlaylistMetadata();
+		} else {
+			const source = parseSource(sourceUrl);
+			if (source && source.provider !== 'direct') void fetchMetadata();
+		}
+	});
+
 	function extractPlaylistId(url: string): string | null {
 		const trimmed = url.trim();
 		if (!trimmed) return null;
 		try {
 			const u = new URL(trimmed);
 			const host = u.hostname.toLowerCase();
-			if (host === 'youtube.com' || host === 'www.youtube.com') {
+			if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(host)) {
 				// https://www.youtube.com/playlist?list=PLxxx
 				const listParam = u.searchParams.get('list');
 				if (listParam && /^[A-Za-z0-9_-]{10,}$/.test(listParam)) return listParam;
@@ -255,7 +274,7 @@
 				...seasonDrafts.slice(1)
 			];
 			// Pre-fill series fields
-			seriesTitle = data.title || '';
+			seriesTitle = data.title || seriesTitle;
 			seriesDescription = cleanImportedDescription(data.description ?? '');
 			seriesYear = data.year || '';
 			seriesCreators = data.channelName || '';
@@ -604,7 +623,10 @@
 			if (host === 'youtu.be') {
 				return u.pathname.replace(/^\/+/, '').split('/')[0] || null;
 			}
-			if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) {
+			if (
+				host === 'youtube.com' || host.endsWith('.youtube.com') ||
+				host === 'youtube-nocookie.com' || host.endsWith('.youtube-nocookie.com')
+			) {
 				if (u.pathname === '/watch') return u.searchParams.get('v');
 				const m = u.pathname.match(/^\/(?:embed|shorts|v)\/([^/?#]+)/i);
 				if (m) return m[1] || null;
@@ -632,7 +654,7 @@
 		try {
 			const u = new URL(rawInput);
 			const host = u.hostname.toLowerCase();
-			if (!host.endsWith('vimeo.com')) return null;
+			if (host !== 'vimeo.com' && !host.endsWith('.vimeo.com')) return null;
 
 			const clipId = u.searchParams.get('clip_id')?.trim();
 			if (clipId && /^\d+$/.test(clipId)) return clipId;
@@ -827,7 +849,7 @@
 				throw new Error(msg || `HTTP ${res.status}`);
 			}
 			const data = await res.json();
-			title = data.title || '';
+			title = data.title || title;
 			const rawDescription = typeof data.description === 'string' ? data.description : '';
 			description = cleanImportedDescription(rawDescription);
 			const rawAuthor = typeof data.author === 'string' ? data.author : '';
@@ -1016,6 +1038,18 @@
 		</p>
 	</div>
 
+	{#if submission}
+		<div class="jf-surface-soft mt-6 rounded-xl p-4 text-sm">
+			<p>Approved submission. Save this entry to move it to Added to catalog.</p>
+			{#if submission.sourceNote}
+				<p class="mt-2 break-words whitespace-pre-wrap text-white/70">{submission.sourceNote}</p>
+			{/if}
+			<a class="mt-2 inline-block underline underline-offset-4" href={`${localizeHref('/submissions')}?status=approved`}
+				>Back to approved submissions</a
+			>
+		</div>
+	{/if}
+
 	<!-- Action error (from form submission) -->
 	{#if form?.message}
 		<div class="mt-6 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
@@ -1070,7 +1104,7 @@
 				</button>
 			{/if}
 		</div>
-		{#if detectedPlaylistId && !playlistFetched}
+	{#if detectedPlaylistId && !playlistFetched && !fetchingPlaylist}
 			<p class="mt-2 text-xs text-blue-300">
 				▶ Playlist detected — click "Load Playlist" to preview episodes.
 			</p>
@@ -1100,7 +1134,7 @@
 
 	<!-- Playlist → Series form -->
 	{#if detectedPlaylistId && playlistFetched && playlistMeta}
-		<form method="POST" action="?/savePlaylistSeries" use:enhance class="mt-6 space-y-5">
+		<form method="POST" action={`?/savePlaylistSeries${submissionQuery}`} use:enhance class="mt-6 space-y-5">
 			<input
 				type="hidden"
 				name="seasons_json"
@@ -1455,7 +1489,7 @@
 
 	<!-- Step 2: Form -->
 	{#if !detectedPlaylistId}
-	<form method="POST" action="?/save" use:enhance class="mt-6 space-y-5">
+	<form method="POST" action={`?/save${submissionQuery}`} use:enhance class="mt-6 space-y-5">
 		<!-- Title + Slug -->
 		<div class="jf-surface-soft rounded-2xl p-5">
 			<div class="mb-4 text-sm font-medium text-white/80">Basic Info</div>
@@ -1856,7 +1890,8 @@
 		<div class="flex justify-end pt-2">
 			<button
 				type="submit"
-				class="inline-flex items-center justify-center rounded-full bg-[#e50914] px-8 py-3 text-sm font-medium text-white transition hover:bg-[#ff1a27] focus-visible:ring-2 focus-visible:ring-[#e50914] focus-visible:outline-none"
+				disabled={fetchingMeta}
+				class="inline-flex items-center justify-center rounded-full bg-[#e50914] px-8 py-3 text-sm font-medium text-white transition hover:bg-[#ff1a27] focus-visible:ring-2 focus-visible:ring-[#e50914] focus-visible:outline-none disabled:opacity-50"
 			>
 				Save Film
 			</button>

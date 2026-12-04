@@ -106,15 +106,14 @@ export const actions: Actions = {
 			.update({ status: intent.data === 'add' ? 'approved' : 'declined' })
 			.eq('id', id.data)
 			.in('status', queueStatuses)
-			.select('id')
-			.maybeSingle();
+			.select('id');
 		if (result.error) {
 			console.error('[video submissions] Queue update failed:', result.error.code);
 			return fail(503, {
 				queueMessage: 'Could not update this submission. Please try again.'
 			});
 		}
-		if (!result.data)
+		if (!result.data.length)
 			return fail(409, { queueMessage: 'This submission is no longer in the queue.' });
 		if (intent.data === 'add')
 			redirect(303, `${localizeHref('/admin/add-movie')}?submission=${id.data}`);

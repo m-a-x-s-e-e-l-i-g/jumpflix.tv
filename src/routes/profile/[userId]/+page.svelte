@@ -13,6 +13,7 @@
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import X from '@lucide/svelte/icons/x';
 	import ProfileCredits from '$lib/components/ProfileCredits.svelte';
+	import ProfileFavouritesShare from '$lib/components/ProfileFavouritesShare.svelte';
 	import XPopMark from '$lib/components/XPopMark.svelte';
 	import type { PageProps } from './$types';
 
@@ -227,7 +228,14 @@
 		<section class="profile-section" aria-labelledby="favourites-title">
 			<div class="section-heading">
 				<h2 id="favourites-title">Top favourites</h2>
-				{#if data.isOwner}<a class="member-button" href="#film-picker">Add a title</a>{/if}
+				{#if data.isOwner}
+					<div class="flex flex-wrap gap-2">
+						{#if data.favorites.length}
+							<ProfileFavouritesShare displayName={data.displayName} favourites={data.favorites} />
+						{/if}
+						<a class="member-button" href="#film-picker">Add a title</a>
+					</div>
+				{/if}
 			</div>
 			{#if data.favorites.length || data.isOwner}
 				<ol class="favourite-grid">

@@ -8,7 +8,7 @@ import { importSpotifyTracklistFromYouTube } from '$lib/server/tracklist-import.
 import { invalidateContentCache } from '$lib/server/content-service';
 import { fetchPlaylistItems, type PlaylistItem } from '$lib/server/youtube-playlist.server';
 import { fetchMovieVideoMetadata } from '$lib/server/video-metadata';
-import { linkSubmissionTitle, videoSourceUrl } from '$lib/server/video-submissions';
+import { linkSubmissionTitle, videoSourceUrl } from '$lib/server/video-submission-source';
 
 export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	const { user } = await locals.safeGetSession();

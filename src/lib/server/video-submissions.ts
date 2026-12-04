@@ -1,28 +1,37 @@
-import { z } from 'zod';
 import { createSupabaseServiceClient } from './supabaseClient';
 import { trySendTelegramMessage } from './telegram';
+import {
+	linkSubmissionTitle,
+	lookupSubmissionTitle,
+	parseVideoSubmissionSource
+} from './video-submission-source';
 
-export const linkSubmissionTitle = 'Video link submitted';
-
-export const videoTitle = z
-	.string()
-	.trim()
-	.min(1)
-	.max(160)
-	.refine((title) => !/https?:\/\/|\S+@\S+\.\S+|[\r\n]/i.test(title));
-
-export function videoSourceUrl(source: string): string | null {
-	try {
-		const url = new URL(source);
-		return (url.protocol === 'https:' || url.protocol === 'http:') &&
-			!url.username &&
-			!url.password &&
-			url.href.length <= 400
-			? url.href
-			: null;
-	} catch {
-		return null;
+async function catalogHasSource(
+	service: ReturnType<typeof createSupabaseServiceClient>,
+	source: NonNullable<ReturnType<typeof parseVideoSubmissionSource>>
+) {
+	if (source.kind === 'other') return false;
+	if (source.kind === 'playlist') {
+		const result = await service
+			.from('series_seasons')
+			.select('id')
+			.eq('playlist_id', source.id)
+			.limit(1);
+		return Boolean(result.data?.length);
 	}
+	if (source.kind === 'vimeo') {
+		const result = await service
+			.from('media_items')
+			.select('id')
+			.eq('vimeo_id', source.id)
+			.limit(1);
+		return Boolean(result.data?.length);
+	}
+	const [films, episodes] = await Promise.all([
+		service.from('media_items').select('id').eq('video_id', source.id).limit(1),
+		service.from('series_episodes').select('id').eq('video_id', source.id).limit(1)
+	]);
+	return Boolean(films.data?.length || episodes.data?.length);
 }
 
 export async function saveVideoSubmission(
@@ -30,9 +39,18 @@ export async function saveVideoSubmission(
 	source: string | null,
 	origin: string
 ) {
-	const result = await createSupabaseServiceClient()
+	const service = createSupabaseServiceClient();
+	const parsed = source ? parseVideoSubmissionSource(source) : null;
+	if (parsed && (await catalogHasSource(service, parsed))) {
+		return { data: null, error: { code: 'already_in_catalog' } };
+	}
+	const displayTitle =
+		parsed && title === linkSubmissionTitle
+			? ((await lookupSubmissionTitle(parsed)) ?? title)
+			: title;
+	const result = await service
 		.from('video_submissions')
-		.insert({ title, source })
+		.insert({ title: displayTitle, source, source_key: parsed?.key ?? null })
 		.select('id')
 		.single();
 	if (result.error) {

@@ -17,6 +17,7 @@ type VideoSubmission = {
 	title: string | null;
 	catalog_title: string | null;
 	source: string | null;
+	source_key: string | null;
 	status: 'pending' | 'approved' | 'added' | 'declined';
 	created_at: string;
 };
@@ -34,7 +35,7 @@ export type Database = {
 		Tables: {
 			video_submissions: {
 				Row: VideoSubmission;
-				Insert: Pick<VideoSubmission, 'title' | 'source'>;
+				Insert: Pick<VideoSubmission, 'title' | 'source'> & Partial<Pick<VideoSubmission, 'source_key'>>;
 				Update: Partial<Pick<VideoSubmission, 'title' | 'status'>>;
 				Relationships: [];
 			};

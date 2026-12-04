@@ -71,11 +71,13 @@ export async function fetchPlaylistItems(playlistId: string): Promise<PlaylistIt
 /**
  * Fetch playlist title and channel name by scraping the playlist page.
  */
-async function scrapePlaylistInfo(
-	playlistId: string
+export async function scrapePlaylistInfo(
+	playlistId: string,
+	signal?: AbortSignal
 ): Promise<{ title: string; channelName: string; description: string }> {
 	const url = `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}`;
 	const res = await fetch(url, {
+		signal,
 		headers: {
 			'User-Agent':
 				'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',

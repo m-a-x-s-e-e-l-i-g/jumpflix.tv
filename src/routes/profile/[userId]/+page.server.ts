@@ -1,4 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { decode } from 'html-entities';
 import { z } from 'zod';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { suggestPeopleNames } from '$lib/server/people-suggest';
@@ -59,9 +60,9 @@ function episodeCard(episode: EpisodeRow) {
 	return {
 		id: episode.id,
 		type: 'episode' as const,
-		title: episode.title?.trim() || `Episode ${episode.episode_number}`,
+		title: decode(episode.title ?? '').trim() || `Episode ${episode.episode_number}`,
 		thumbnail: episode.thumbnail || series.thumbnail,
-		detail: `${series.title} · S${season.season_number} E${episode.episode_number}`,
+		detail: `${decode(series.title)} · S${season.season_number} E${episode.episode_number}`,
 		href: getEpisodeUrl(
 			{ slug: series.slug, type: 'series' },
 			{

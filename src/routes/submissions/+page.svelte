@@ -95,7 +95,7 @@
 									class="mt-1 flex flex-wrap items-end gap-2"
 								>
 									<input type="hidden" name="id" value={submission.id} />
-									{#if !submission.title}
+									{#if submission.needsTitle}
 										<label class="grid w-full gap-1.5 text-sm">
 											Public title
 											<input class={fieldClass} name="public_title" maxlength="160" />
@@ -149,28 +149,17 @@
 				class="mt-5 grid gap-4"
 			>
 				<label class="grid gap-1.5 text-sm font-medium">
-					Video title
+					Video title or link
 					<input
 						class={fieldClass}
-						name="title"
-						value={form?.draft?.title ?? ''}
+						name="submission"
+						value={form?.draft ?? ''}
 						required
-						maxlength="160"
-					/>
-					<span class="font-normal text-muted-foreground"
-						>The title appears in the public queue.</span
-					>
-				</label>
-				<label class="grid gap-1.5 text-sm font-medium">
-					Video link (optional)
-					<input
-						class={fieldClass}
-						type="url"
-						name="source"
-						value={form?.draft?.source ?? ''}
 						maxlength="400"
 					/>
-					<span class="font-normal text-muted-foreground">Only moderators see the link.</span>
+					<span class="font-normal text-muted-foreground"
+						>Titles are public. Only moderators see links.</span
+					>
 				</label>
 				{#if form?.submitError}
 					<p class="text-sm text-red-300" role="alert">{form.submitError}</p>

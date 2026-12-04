@@ -7,6 +7,7 @@ import { saveVideoSubmission, videoSourceUrl, videoTitle } from '$lib/server/vid
 import type { Actions, PageServerLoad } from './$types';
 
 const pageSize = 30;
+const linkSubmissionTitle = 'Video link submitted';
 
 export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, follow' });
@@ -55,7 +56,9 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 				title: submission.title,
 				created_at: submission.created_at,
 				source,
-				sourceUrl: source ? videoSourceUrl(source) : null
+				sourceUrl: source ? videoSourceUrl(source) : null,
+				needsTitle:
+					canReview && (!submission.title || (!!source && submission.title === linkSubmissionTitle))
 			};
 		})
 	};
@@ -64,18 +67,25 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 export const actions: Actions = {
 	submit: async ({ request, url }) => {
 		const form = await request.formData();
-		const titleInput = z.string().catch('').parse(form.get('title')).trim();
-		const sourceInput = z.string().catch('').parse(form.get('source')).trim();
-		const draft = { title: titleInput.slice(0, 160), source: sourceInput.slice(0, 400) };
-		const title = videoTitle.safeParse(titleInput);
-		if (!title.success)
-			return fail(400, {
-				submitError: 'Enter the video title without links or email addresses.',
-				draft
-			});
-		const source = sourceInput ? videoSourceUrl(sourceInput) : null;
+		const input = z
+			.string()
+			.catch('')
+			.parse(form.get('submission') ?? form.get('title'))
+			.trim();
+		const draft = input.slice(0, 400);
+		const linkOnly = form.has('submission') && /^(?:https?:|www\.|[a-z][\w+.-]*:\/\/)/i.test(input);
+		const sourceInput = linkOnly ? input : z.string().catch('').parse(form.get('source')).trim();
+		const source = sourceInput
+			? videoSourceUrl(/^www\./i.test(sourceInput) ? `https://${sourceInput}` : sourceInput)
+			: null;
 		if (sourceInput && (!source || sourceInput.length > 400))
 			return fail(400, { submitError: 'Enter a valid HTTP or HTTPS video link.', draft });
+		const title = videoTitle.safeParse(linkOnly ? linkSubmissionTitle : input);
+		if (!title.success)
+			return fail(400, {
+				submitError: 'Enter a video link or a title of up to 160 characters.',
+				draft
+			});
 
 		const result = await saveVideoSubmission(title.data, source, url.origin);
 		if (result.error?.code === '23505')

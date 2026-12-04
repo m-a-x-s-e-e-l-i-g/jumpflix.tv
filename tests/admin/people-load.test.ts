@@ -186,14 +186,14 @@ test('Telegram alerts follow successful inserts, and failed delivery leaves a cl
 test('public video queue excludes private data and only admins can review', async () => {
 	const queries: URL[] = [];
 	const source = 'https://youtu.be/example';
-	const row = { id: member.id, title: 'A new film', created_at: '2026-12-04T08:00:00Z' };
+	const row = { id: member.id, title: 'Video link submitted', created_at: '2026-12-04T08:00:00Z' };
 	globalThis.fetch = async (input, init) => {
 		const url = new URL(String(input));
 		queries.push(url);
 		assert.equal(url.pathname, '/rest/v1/video_submissions');
 		if (init?.method === 'PATCH') {
 			assert.equal(url.searchParams.get('status'), 'eq.pending');
-			assert.deepEqual(JSON.parse(String(init.body)), { status: 'added' });
+			assert.deepEqual(JSON.parse(String(init.body)), { status: 'added', title: 'A new film' });
 			return Response.json([{ id: row.id }]);
 		}
 		return Response.json([{ ...row, source }]);
@@ -210,17 +210,20 @@ test('public video queue excludes private data and only admins can review', asyn
 	assert.equal(publicQueue?.status, 'pending');
 	assert.equal(queries[0].searchParams.get('select'), 'id,title,created_at');
 	assert.equal(queries[0].searchParams.get('title'), 'not.is.null');
-	assert.deepEqual(publicQueue?.submissions, [{ ...row, source: null, sourceUrl: null }]);
+	assert.deepEqual(publicQueue?.submissions, [
+		{ ...row, source: null, sourceUrl: null, needsTitle: false }
+	]);
 	const adminQueue = await loadQueue(admin);
 	assert.equal(adminQueue?.status, 'declined');
 	assert.equal(adminQueue?.submissions[0].sourceUrl, source);
+	assert.equal(adminQueue?.submissions[0].needsTitle, true);
 
 	const review = (user: typeof admin | null) =>
 		submissions.actions.review({
 			...event(user),
 			request: new Request(url, {
 				method: 'POST',
-				body: new URLSearchParams({ id: row.id, status: 'added' })
+				body: new URLSearchParams({ id: row.id, status: 'added', public_title: 'A new film' })
 			})
 		} as Parameters<typeof submissions.actions.review>[0]);
 	await assert.rejects(async () => review(null), { status: 403 });
@@ -231,6 +234,8 @@ test('public video queue excludes private data and only admins can review', asyn
 
 test('video submission is saved before Telegram, and duplicates do not send alerts', async () => {
 	const events: string[] = [];
+	const writes: Array<{ title: string; source: string | null }> = [];
+	const alert = `New Jumpflix video submission\n${origin}/submissions#submission-${member.id}`;
 	let duplicate = false;
 	globalThis.fetch = async (input, init) => {
 		const url = new URL(String(input));
@@ -240,33 +245,45 @@ test('video submission is saved before Telegram, and duplicates do not send aler
 			return Response.json({}, { status: 503 });
 		}
 		assert.equal(url.pathname, '/rest/v1/video_submissions');
-		assert.deepEqual(JSON.parse(String(init?.body)), {
-			title: 'A new film',
-			source: 'https://youtu.be/example'
-		});
+		writes.push(JSON.parse(String(init?.body)));
 		events.push('saved');
 		return duplicate
 			? Response.json({ code: '23505', message: 'Duplicate' }, { status: 409 })
 			: Response.json({ id: member.id }, { status: 201 });
 	};
 	const url = new URL('/submissions?/submit', origin);
-	const submit = (source = 'https://youtu.be/example') =>
+	const submit = (fields: Record<string, string>) =>
 		submissions.actions.submit({
 			...event(null),
 			url,
 			request: new Request(url, {
 				method: 'POST',
-				body: new URLSearchParams({ title: 'A new film', source })
+				body: new URLSearchParams(fields)
 			})
 		} as Parameters<typeof submissions.actions.submit>[0]);
-	assert.equal(((await submit('javascript:alert(1)')) as { status: number }).status, 400);
+	assert.equal(
+		((await submit({ submission: 'ftp://example.com/film' })) as { status: number }).status,
+		400
+	);
 	assert.deepEqual(events, []);
-	await assert.rejects(async () => submit(), { status: 303 });
-	assert.deepEqual(events, [
-		'saved',
-		`New Jumpflix video submission\n${origin}/submissions#submission-${member.id}`
+	await assert.rejects(async () => submit({ submission: 'A new film' }), { status: 303 });
+	await assert.rejects(async () => submit({ submission: 'https://youtu.be/example' }), {
+		status: 303
+	});
+	await assert.rejects(
+		async () => submit({ title: 'Cached form', source: 'https://youtu.be/cached' }),
+		{ status: 303 }
+	);
+	assert.deepEqual(writes, [
+		{ title: 'A new film', source: null },
+		{ title: 'Video link submitted', source: 'https://youtu.be/example' },
+		{ title: 'Cached form', source: 'https://youtu.be/cached' }
 	]);
+	assert.deepEqual(events, ['saved', alert, 'saved', alert, 'saved', alert]);
 	duplicate = true;
-	assert.equal(((await submit()) as { status: number }).status, 409);
-	assert.equal(events.length, 3);
+	assert.equal(
+		((await submit({ submission: 'https://youtu.be/example' })) as { status: number }).status,
+		409
+	);
+	assert.equal(events.length, 7);
 });

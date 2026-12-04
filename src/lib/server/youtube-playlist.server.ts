@@ -16,6 +16,7 @@ export interface PlaylistMetadata {
 	playlistId: string;
 	title: string;
 	channelName: string;
+	description: string;
 	videoCount: number;
 	year: string;
 	items: PlaylistItem[];
@@ -72,7 +73,7 @@ export async function fetchPlaylistItems(playlistId: string): Promise<PlaylistIt
  */
 async function scrapePlaylistInfo(
 	playlistId: string
-): Promise<{ title: string; channelName: string }> {
+): Promise<{ title: string; channelName: string; description: string }> {
 	const url = `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}`;
 	const res = await fetch(url, {
 		headers: {
@@ -83,7 +84,7 @@ async function scrapePlaylistInfo(
 	});
 
 	if (!res.ok) {
-		return { title: '', channelName: '' };
+		return { title: '', channelName: '', description: '' };
 	}
 
 	const html = await res.text();
@@ -93,12 +94,16 @@ async function scrapePlaylistInfo(
 	const rawTitle = titleMatch?.[1]?.trim() ?? '';
 	const title = rawTitle.replace(/\s*[-–]\s*YouTube\s*$/, '').trim();
 
-	// Try to extract channel name from ytInitialData
+	// Try to extract the author and original playlist description from ytInitialData.
 	let channelName = '';
+	let description = '';
 	try {
 		const dataMatch = html.match(/var ytInitialData\s*=\s*(\{.{0,2000000}\});/s);
 		if (dataMatch?.[1]) {
 			const data = JSON.parse(dataMatch[1]) as Record<string, unknown>;
+			const metadata = (data.metadata as Record<string, unknown> | undefined)
+				?.playlistMetadataRenderer as { description?: unknown } | undefined;
+			if (typeof metadata?.description === 'string') description = metadata.description;
 			// Navigate to owner channel name in the data
 			const header = (
 				(data?.header as Record<string, unknown>)
@@ -115,7 +120,7 @@ async function scrapePlaylistInfo(
 		// ignore parse errors
 	}
 
-	return { title, channelName };
+	return { title, channelName, description };
 }
 
 /**
@@ -134,6 +139,7 @@ export async function fetchPlaylistMetadata(playlistId: string): Promise<Playlis
 		playlistId,
 		title: info.title,
 		channelName: info.channelName,
+		description: info.description,
 		videoCount: items.length,
 		year,
 		items

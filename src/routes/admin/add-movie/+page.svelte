@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { cleanImportedDescription } from '$lib/tv/imported-description';
 	import {
 		getYouTubeThumbnailCandidates,
 		isLikelyMissingYouTubeThumbnail,
@@ -83,6 +84,7 @@
 		playlistId: string;
 		title: string;
 		channelName: string;
+		description?: string;
 		videoCount: number;
 		year: string;
 		items: PlaylistItem[];
@@ -254,6 +256,7 @@
 			];
 			// Pre-fill series fields
 			seriesTitle = data.title || '';
+			seriesDescription = cleanImportedDescription(data.description ?? '');
 			seriesYear = data.year || '';
 			seriesCreators = data.channelName || '';
 			if (!seriesSlugTouched) {
@@ -269,7 +272,7 @@
 		}
 		fetchingPlaylist = false;
 
-		// AI normalization: summarize descriptions and extract cast/crew
+		// Extract credits independently of the original playlist description.
 		const meta = playlistMeta;
 		if (!meta) return;
 		const descriptions = meta.items.map((i) => i.description ?? '').filter(Boolean);
@@ -297,11 +300,9 @@
 				throw new Error(msg || `HTTP ${normRes.status}`);
 			}
 			const normalized = (await normRes.json()) as {
-				description?: string;
 				creators?: string[];
 				athletes?: string[];
 			};
-			if (normalized.description) seriesDescription = normalized.description;
 			if (normalized.creators?.length) {
 				const all = uniqueList([meta.channelName, ...normalized.creators].filter(Boolean));
 				seriesCreators = all.join(', ');
@@ -471,7 +472,7 @@
 		description: string;
 		author: string;
 		provider: 'youtube' | 'vimeo';
-	}): Promise<{ description: string; creators: string[]; athletes: string[] } | null> {
+	}): Promise<{ creators: string[]; athletes: string[] } | null> {
 		const res = await fetch('/api/admin/normalize-video-metadata', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
@@ -479,12 +480,10 @@
 		});
 		if (!res.ok) return null;
 		const body = (await res.json()) as {
-			description?: unknown;
 			creators?: unknown;
 			athletes?: unknown;
 		};
 
-		const description = typeof body.description === 'string' ? body.description.trim() : '';
 		const creators = Array.isArray(body.creators)
 			? body.creators.map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean)
 			: [];
@@ -493,7 +492,6 @@
 			: [];
 
 		return {
-			description,
 			creators: uniqueList(creators),
 			athletes: uniqueList(athletes)
 		};
@@ -831,9 +829,10 @@
 			const data = await res.json();
 			title = data.title || '';
 			const rawDescription = typeof data.description === 'string' ? data.description : '';
+			description = cleanImportedDescription(rawDescription);
 			const rawAuthor = typeof data.author === 'string' ? data.author : '';
 
-			let normalized: { description: string; creators: string[]; athletes: string[] } | null = null;
+			let normalized: { creators: string[]; athletes: string[] } | null = null;
 			if (rawDescription) {
 				try {
 					normalized = await normalizeVideoMetadata({
@@ -843,11 +842,10 @@
 						provider: source.provider
 					});
 				} catch {
-					// Non-blocking: keep original metadata if AI normalization fails.
+					// Credit lookup is optional.
 				}
 			}
 
-			description = normalized?.description || rawDescription;
 			year = data.year || '';
 			duration = data.duration || '';
 			creators = uniqueList([rawAuthor, ...(normalized?.creators ?? [])]).join(', ');
@@ -1088,7 +1086,7 @@
 		{/if}
 		{#if playlistFetched && !playlistError}
 			{#if normalizingPlaylist}
-				<p class="mt-2 text-xs text-white/50">✦ Summarizing episodes with AI…</p>
+				<p class="mt-2 text-xs text-white/50">Finding creator and athlete credits…</p>
 			{:else}
 				<p class="mt-2 text-xs text-green-300">
 					✓ Playlist loaded — {playlistMeta?.videoCount ?? 0} episode(s) found. Fill in the details below.
@@ -1442,7 +1440,7 @@
 			<!-- Save -->
 			<div class="flex items-center justify-end gap-3 pt-2">
 				{#if normalizingPlaylist}
-					<span class="text-xs text-white/40">Summarizing with AI…</span>
+					<span class="text-xs text-white/40">Finding credits…</span>
 				{/if}
 				<button
 					type="submit"

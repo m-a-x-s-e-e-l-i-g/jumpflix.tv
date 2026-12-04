@@ -81,7 +81,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				{
 					role: 'system',
 					content:
-						'You clean metadata for a parkour/freerunning video series catalog. Given the series title, channel, episode titles, and episode descriptions, return a JSON object with keys: description, creators, athletes. Rules: description must be a single, concise English paragraph (2–4 sentences) summarizing the series as a whole — what it is, its style, setting, and theme. No camera gear, social links, hashtags, sponsors, or calls to action. creators: explicitly credited creators/directors/channels/producers. athletes: explicitly featured athletes/performers across all episodes. Never invent facts or names.'
+						'Extract credits from the supplied parkour series and episode metadata. Return JSON with keys creators and athletes. Creators are explicitly credited creators, directors, channels or producers. Athletes are explicitly featured athletes or performers. Never invent facts or names. If uncertain, return empty arrays.'
 				},
 				{
 					role: 'user',
@@ -101,7 +101,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		throw error(502, message);
 	}
 
-	let parsed: { description?: unknown; creators?: unknown; athletes?: unknown } = {};
+	let parsed: { creators?: unknown; athletes?: unknown } | null;
 	try {
 		parsed = JSON.parse(content) as typeof parsed;
 	} catch {
@@ -109,8 +109,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	}
 
 	return json({
-		description: typeof parsed.description === 'string' ? parsed.description.trim() : '',
-		creators: uniqueNames(parsed.creators),
-		athletes: uniqueNames(parsed.athletes)
+		description: '',
+		creators: uniqueNames(parsed?.creators),
+		athletes: uniqueNames(parsed?.athletes)
 	});
 };

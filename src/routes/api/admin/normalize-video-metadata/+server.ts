@@ -2,10 +2,10 @@ import * as env from '$app/env/private';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '$lib/server/admin';
+import { cleanImportedDescription } from '$lib/tv/imported-description';
 import OpenAI from 'openai';
 
 type NormalizedPayload = {
-	description?: unknown;
 	creators?: unknown;
 	athletes?: unknown;
 };
@@ -38,11 +38,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	} | null;
 
 	const title = typeof body?.title === 'string' ? body.title.trim() : '';
-	const description = typeof body?.description === 'string' ? body.description.trim() : '';
+	const rawDescription = typeof body?.description === 'string' ? body.description.trim() : '';
+	const description = cleanImportedDescription(rawDescription);
 	const author = typeof body?.author === 'string' ? body.author.trim() : '';
 	const provider = body?.provider === 'vimeo' ? 'vimeo' : 'youtube';
 
-	if (!description) {
+	if (!rawDescription) {
 		return json({ description: '', creators: author ? [author] : [], athletes: [] });
 	}
 
@@ -63,7 +64,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 				{
 					role: 'system',
 					content:
-						'You clean video metadata for a catalog. Return JSON object with keys: description, creators, athletes. Rules: description must always be English, concise, and only describe what the video is about (content, setting, style, themes). Remove camera gear, filming/editing credits, social links, hashtags, timestamps, sponsors, calls to action, tracklists, and promotional text. Do not include who made the video or who appears in the description. creators should include explicitly credited creators/directors/channels/producers/editors. athletes should include explicitly featured performers/athletes. Never invent facts or names. If uncertain, return empty arrays.'
+						'Extract credits from the supplied video metadata. Return JSON with keys creators and athletes. Creators are explicitly credited creators, directors, channels, producers or editors. Athletes are explicitly featured performers or athletes. Never invent facts or names. If uncertain, return empty arrays.'
 				},
 				{
 					role: 'user',
@@ -71,7 +72,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 						provider,
 						title,
 						author,
-						rawDescription: description
+						rawDescription
 					})
 				}
 			]
@@ -94,16 +95,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ description, creators: author ? [author] : [], athletes: [] });
 	}
 
-	const normalizedDescription =
-		typeof parsed.description === 'string' && parsed.description.trim()
-			? parsed.description.trim()
-			: description;
-
-	const creators = uniqueNames(parsed.creators);
-	const athletes = uniqueNames(parsed.athletes);
+	const creators = uniqueNames(parsed?.creators);
+	const athletes = uniqueNames(parsed?.athletes);
 
 	return json({
-		description: normalizedDescription,
+		description,
 		creators,
 		athletes
 	});

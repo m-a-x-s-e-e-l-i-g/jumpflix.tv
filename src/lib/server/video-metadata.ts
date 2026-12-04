@@ -53,7 +53,56 @@ export async function fetchYouTubeOEmbed(
 	return response.ok ? response.json().catch(() => null) : null;
 }
 
-export async function fetchYouTubeImportMetadata(videoId: string, request = fetch) {
+async function fetchYouTubeDataApiMetadata(videoId: string, apiKey: string, request: typeof fetch) {
+	const endpoint = new URL('https://www.googleapis.com/youtube/v3/videos');
+	endpoint.searchParams.set('id', videoId);
+	endpoint.searchParams.set('part', 'snippet,contentDetails');
+	endpoint.searchParams.set(
+		'fields',
+		'items(id,snippet(title,description,channelTitle,publishedAt),contentDetails(duration))'
+	);
+	const response = await request(endpoint, {
+		headers: { 'x-goog-api-key': apiKey },
+		redirect: 'error',
+		signal: AbortSignal.timeout(3500)
+	});
+	if (!response.ok) {
+		console.warn('[YouTube Data API] Video lookup returned HTTP', response.status);
+		return null;
+	}
+	const { items } = await response.json();
+	const video = Array.isArray(items) ? items.find((item) => item?.id === videoId) : null;
+	const snippet = video?.snippet;
+	if (typeof snippet?.title !== 'string' || !snippet.title.trim()) return null;
+
+	const duration = video?.contentDetails?.duration;
+	const parts =
+		typeof duration === 'string'
+			? /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(duration)
+			: null;
+	const [, days = '0', hours = '0', minutes = '0', seconds = '0'] = parts ?? [];
+	return {
+		title: snippet.title,
+		description: typeof snippet.description === 'string' ? snippet.description : '',
+		author: typeof snippet.channelTitle === 'string' ? snippet.channelTitle : '',
+		lengthSeconds:
+			Number(days) * 86400 + Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds),
+		publishedAt:
+			typeof snippet.publishedAt === 'string' ? (verifiedDate(snippet.publishedAt) ?? '') : '',
+		partial: false
+	};
+}
+
+export async function fetchYouTubeImportMetadata(
+	videoId: string,
+	request = fetch,
+	apiKey?: string
+) {
+	if (apiKey) {
+		const metadata = await fetchYouTubeDataApiMetadata(videoId, apiKey, request).catch(() => null);
+		if (metadata) return metadata;
+	}
+
 	try {
 		const response = await request(`https://www.youtube.com/watch?v=${videoId}`, {
 			headers: { 'user-agent': 'Mozilla/5.0 (compatible; JumpFlixAdminBot/1.0)' },

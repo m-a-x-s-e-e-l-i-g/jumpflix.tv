@@ -17,6 +17,7 @@ export const variables = defineEnvVars({
 	SPOTIFY_CLIENT_ID: optional,
 	SPOTIFY_CLIENT_SECRET: optional,
 	OPENAI_API_KEY: optional,
+	YOUTUBE_DATA_API_KEY: optional,
 	MCP_BEARER_TOKEN: optional,
 	JUMPFLIX_MCP_BEARER_TOKEN: optional,
 	JUMPFLIX_MCP_MAX_STRUCTURED_CONTENT_CHARS: optional,

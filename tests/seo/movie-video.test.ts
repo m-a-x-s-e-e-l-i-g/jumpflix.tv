@@ -59,6 +59,63 @@ test('Add Movie imports full YouTube metadata when the watch response matches th
 	assert.equal(metadata?.partial, false);
 });
 
+test('Add Movie prefers the YouTube Data API when a server key is configured', async () => {
+	const id = movie.videoId!;
+	const metadata = await fetchYouTubeImportMetadata(
+		id,
+		async (input, init) => {
+			const url = new URL(String(input));
+			assert.equal(url.origin + url.pathname, 'https://www.googleapis.com/youtube/v3/videos');
+			assert.equal(url.searchParams.get('id'), id);
+			assert.equal(url.searchParams.get('part'), 'snippet,contentDetails');
+			assert.equal(url.searchParams.has('key'), false);
+			assert.equal(new Headers(init?.headers).get('x-goog-api-key'), 'test-key');
+			return Response.json({
+				items: [
+					{
+						id,
+						snippet: {
+							title: '"Example" & edit',
+							description: 'Original overview.\n\nShot in London.',
+							channelTitle: 'Example crew',
+							publishedAt: upload
+						},
+						contentDetails: { duration: 'P1DT2H3M4S' }
+					}
+				]
+			});
+		},
+		'test-key'
+	);
+	assert.deepEqual(metadata, {
+		title: '"Example" & edit',
+		description: 'Original overview.\n\nShot in London.',
+		author: 'Example crew',
+		lengthSeconds: 93784,
+		publishedAt: upload,
+		partial: false
+	});
+});
+
+test('Add Movie still uses full watch-page metadata when the Data API has no matching video', async () => {
+	const id = movie.videoId!;
+	const hosts: string[] = [];
+	const metadata = await fetchYouTubeImportMetadata(
+		id,
+		async (input) => {
+			const { host } = new URL(String(input));
+			hosts.push(host);
+			return host === 'www.googleapis.com'
+				? Response.json({ items: [{ id: '2TJurAP9l-Q', snippet: { title: 'Wrong video' } }] })
+				: new Response(html(id, { uploadDate: upload }));
+		},
+		'test-key'
+	);
+	assert.deepEqual(hosts, ['www.googleapis.com', 'www.youtube.com']);
+	assert.equal(metadata?.title, 'Braces { and escaped "quotes" }');
+	assert.equal(metadata?.partial, false);
+});
+
 test('Add Movie falls back to oEmbed when the YouTube watch page contains no video details', async () => {
 	const id = movie.videoId!;
 	const metadata = await fetchYouTubeImportMetadata(id, async (input) => {

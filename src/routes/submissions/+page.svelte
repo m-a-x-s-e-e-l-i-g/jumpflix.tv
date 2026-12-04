@@ -5,16 +5,6 @@
 
 	let { data, form }: PageProps = $props();
 	const path = $derived(localizeHref('/submissions'));
-	const tabs = $derived([
-		{ status: 'pending', label: 'Pending review' },
-		{ status: 'added', label: 'Added to catalog' },
-		...(data.canReview
-			? [
-					{ status: 'approved', label: 'Approved' },
-					{ status: 'declined', label: 'Declined' }
-				]
-			: [])
-	]);
 	const calendar = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 	const fieldClass = 'w-full rounded-lg border border-border bg-background px-3 py-2.5 text-base';
 	const actionClass =
@@ -29,8 +19,7 @@
 	<header class="mb-9 max-w-2xl sm:mb-12">
 		<h1 class="jf-display text-[clamp(2.5rem,6vw,4.75rem)] leading-[1.05]">Video submissions</h1>
 		<p class="mt-4 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-			Suggest a parkour film, series or edit. Follow what’s waiting for review and what’s made it
-			into the catalog.
+			Suggest a parkour film, series or edit and see what’s in the queue.
 		</p>
 		<a
 			href="#submit-video"
@@ -43,22 +32,13 @@
 		<section class="min-w-0" aria-labelledby="queue-title">
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
 				<h2 id="queue-title" class="jf-display text-2xl">Submission queue</h2>
-				{#if data.canReview}
+				{#if data.canManage}
 					<a class="text-sm underline underline-offset-4" href={localizeHref('/admin/add-movie')}
-						>Add to catalog</a
+						>Add manually</a
 					>
 				{/if}
 			</div>
-			<nav aria-label="Submission status" class="mt-4 flex flex-wrap gap-2">
-				{#each tabs as tab (tab.status)}
-					<a
-						class="rounded-full border border-border px-4 py-2 text-sm font-medium hover:bg-muted aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background"
-						href={`${path}?status=${tab.status}`}
-						aria-current={data.status === tab.status ? 'page' : undefined}>{tab.label}</a
-					>
-				{/each}
-			</nav>
-			{#if form?.reviewMessage}<p class="mt-4 text-sm" role="status">{form.reviewMessage}</p>{/if}
+			{#if form?.queueMessage}<p class="mt-4 text-sm" role="status">{form.queueMessage}</p>{/if}
 			{#if data.submitted}
 				<p class="mt-4 text-sm" role="status">Thanks. Your video is in the queue.</p>
 			{/if}
@@ -92,49 +72,42 @@
 									{submission.source}
 								</p>
 							{/if}
-							{#if data.canReview && data.status === 'pending'}
+							{#if data.canManage}
 								<form
 									method="POST"
-									action={`?/review&page=${data.page}`}
+									action={`${path}?/manage&page=${data.page}`}
 									use:enhance
 									class="mt-1 flex flex-wrap items-end gap-2"
 								>
 									<input type="hidden" name="id" value={submission.id} />
-									<button class={actionClass} name="status" value="approved">Approve</button>
-									<button class={actionClass} name="status" value="declined">Decline</button>
+									<button class={actionClass} name="intent" value="add">Add to catalog</button>
+									<button
+										class={`${actionClass} text-red-300`}
+										name="intent"
+										value="delete"
+										onclick={(event) => {
+											if (!window.confirm('Delete this submission from the queue?')) {
+												event.preventDefault();
+											}
+										}}>Delete</button
+									>
 								</form>
-							{:else if data.canReview && data.status === 'approved'}
-								<a
-									class={`w-fit ${actionClass}`}
-									href={`${localizeHref('/admin/add-movie')}?submission=${submission.id}`}
-									>Open in Add Movie</a
-								>
 							{/if}
 						</li>
 					{/each}
 				</ul>
 			{:else}
 				<p class="mt-5 border-y border-border py-8 text-muted-foreground">
-					{data.status === 'added'
-						? 'No submissions have been added to the catalog.'
-						: data.status === 'approved'
-							? 'No approved submissions waiting to be added.'
-							: data.status === 'declined'
-								? 'No declined submissions on this page.'
-								: 'No submissions waiting for review.'}
+					No submissions on this page.
 				</p>
 			{/if}
 			{#if data.page > 1 || data.hasMore}
 				<nav aria-label="Queue pages" class="mt-5 flex gap-3">
 					{#if data.page > 1}
-						<a class={actionClass} href={`${path}?status=${data.status}&page=${data.page - 1}`}
-							>Previous</a
-						>
+						<a class={actionClass} href={`${path}?page=${data.page - 1}`}>Previous</a>
 					{/if}
 					{#if data.hasMore}
-						<a class={actionClass} href={`${path}?status=${data.status}&page=${data.page + 1}`}
-							>Next</a
-						>
+						<a class={actionClass} href={`${path}?page=${data.page + 1}`}>Next</a>
 					{/if}
 				</nav>
 			{/if}

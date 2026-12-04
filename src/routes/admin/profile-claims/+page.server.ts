@@ -67,7 +67,9 @@ async function loadMatches(supabase: ReturnType<typeof createSupabaseServiceClie
 	);
 	return members
 		.filter(({ id }) => !takenMembers.has(id))
-		.flatMap(matchMember)
+		.flatMap((member) =>
+			matchMember(member).map((match) => ({ ...match, email: member.email ?? null }))
+		)
 		.filter(
 			({ userId, person }) =>
 				!takenPeople.has(person.slug) && !handledPairs.has(`${userId}:${person.slug}`)
@@ -122,8 +124,18 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 		console.error('[profile claims] Queue load failed:', queryError.message);
 		error(503, 'Claims are temporarily unavailable.');
 	}
+	const claims = data.slice(0, pageSize);
+	const emails = new Map(
+		await Promise.all(
+			[...new Set(claims.map(({ user_id }) => user_id))].map(async (userId) => {
+				const { data, error } = await service.auth.admin.getUserById(userId);
+				if (error) console.warn('[profile claims] Email lookup failed:', error.status);
+				return [userId, data.user?.email ?? null] as const;
+			})
+		)
+	);
 	return {
-		claims: data.slice(0, pageSize),
+		claims: claims.map((claim) => ({ ...claim, email: emails.get(claim.user_id) ?? null })),
 		matches: [],
 		totalMatches: 0,
 		status,

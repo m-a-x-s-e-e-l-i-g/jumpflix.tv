@@ -3,12 +3,12 @@ import { TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID } from '$app/env/private';
 const BOT_TOKEN = TELEGRAM_BOT_TOKEN?.trim();
 const CHANNEL_ID = TELEGRAM_CHANNEL_ID?.trim();
 
-export async function sendTelegramMessage(
-	text: string,
-	options?: {
-		disableWebPagePreview?: boolean;
-	}
-): Promise<void> {
+type TelegramOptions = {
+	disableWebPagePreview?: boolean;
+	signal?: AbortSignal;
+};
+
+export async function sendTelegramMessage(text: string, options?: TelegramOptions): Promise<void> {
 	if (!BOT_TOKEN || !CHANNEL_ID) {
 		throw new Error(
 			'Telegram configuration missing. Ensure TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL_ID are set.'
@@ -26,7 +26,8 @@ export async function sendTelegramMessage(
 		headers: {
 			'content-type': 'application/json'
 		},
-		body: JSON.stringify(payload)
+		body: JSON.stringify(payload),
+		signal: options?.signal
 	});
 
 	if (!response.ok) {
@@ -37,9 +38,7 @@ export async function sendTelegramMessage(
 
 export async function trySendTelegramMessage(
 	text: string,
-	options?: {
-		disableWebPagePreview?: boolean;
-	}
+	options?: TelegramOptions
 ): Promise<boolean> {
 	try {
 		await sendTelegramMessage(text, options);

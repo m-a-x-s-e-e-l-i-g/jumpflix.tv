@@ -3,6 +3,7 @@ import { fetchAllContent, getContentServiceStatus } from '$lib/server/content-se
 import { publicCacheHeaders } from '$lib/server/public-cache';
 import type { Actions, PageServerLoad } from './$types';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
+import { trySendTelegramMessage } from '$lib/server/telegram';
 import {
 	getPersonInstagramHandles,
 	memberProfileKey,
@@ -94,7 +95,7 @@ export const load: PageServerLoad = async ({ params, parent, locals, setHeaders 
 };
 
 export const actions: Actions = {
-	claim: async ({ locals, params, request }) => {
+	claim: async ({ locals, params, request, url }) => {
 		const { user } = await locals.safeGetSession();
 		if (!user) return fail(401, { message: 'Sign in to claim your credits.' });
 		const slug = slugify(params.slug);
@@ -157,6 +158,10 @@ export const actions: Actions = {
 			console.error('[people] Claim submission failed:', result.error.message);
 			return fail(500, { message: 'We couldn’t submit the claim. Please try again.' });
 		}
+		await trySendTelegramMessage(
+			`New Jumpflix profile claim for ${name}\n${url.origin}/admin/profile-claims`,
+			{ signal: AbortSignal.timeout(4000) }
+		);
 		return { message: 'Claim submitted for review.' };
 	}
 };

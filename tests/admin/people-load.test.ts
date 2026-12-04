@@ -42,8 +42,12 @@ before(async () => {
 	Object.assign(process.env, testEnv);
 	server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
 	({ load } = await server.ssrLoadModule('/src/routes/admin/people/+page.server.ts'));
-	queue = await server.ssrLoadModule('/src/routes/admin/profile-claims/+page.server.ts');
-	people = await server.ssrLoadModule('/src/routes/people/[slug]/+page.server.ts');
+	const queueModule = await server.ssrLoadModule(
+		'/src/routes/admin/profile-claims/+page.server.ts'
+	);
+	const peopleModule = await server.ssrLoadModule('/src/routes/people/[slug]/+page.server.ts');
+	queue = { load: queueModule.load, actions: queueModule.actions };
+	people = { load: peopleModule.load, actions: peopleModule.actions };
 });
 
 after(async () => {
@@ -114,7 +118,7 @@ test('only admins receive current account emails with claim rows', async () => {
 		...event(),
 		url: new URL('/admin/profile-claims', origin),
 		setHeaders: (value: Record<string, string>) => Object.assign(headers, value)
-	} as Parameters<typeof queue.load>[0];
+	} as unknown as Parameters<typeof queue.load>[0];
 	globalThis.fetch = async (input) => {
 		const path = new URL(String(input)).pathname;
 		requests.push(path);
@@ -124,7 +128,7 @@ test('only admins receive current account emails with claim rows', async () => {
 		assert.equal(path, `/auth/v1/admin/users/${member.id}`);
 		return Response.json({ user: member });
 	};
-	await assert.rejects(queue.load({ ...request, ...event(member) } as typeof request), {
+	await assert.rejects(async () => queue.load({ ...request, ...event(member) } as typeof request), {
 		status: 403
 	});
 	assert.deepEqual(requests, []);

@@ -2,7 +2,6 @@
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import { Image } from '@unpic/svelte';
 	import { dev } from '$app/env';
-	import SubmitFilmDialog from '$lib/components/SubmitFilmDialog.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import type { FeedDefinition } from './feeds';
 
@@ -69,7 +68,12 @@
 							/><path d="M6 13l6 6" /></svg
 						>
 					</a>
-					<SubmitFilmDialog label={m.tv_heroCtaSubmit()} />
+					<a
+						href={localizeHref('/submissions')}
+						class="inline-flex items-center rounded-full border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold tracking-[0.2em] text-white/80 uppercase transition hover:border-white/60 hover:text-white"
+					>
+						{m.tv_heroCtaSubmit()}
+					</a>
 					<a href="/discover" data-sveltekit-reload class="hero-guide-link">
 						{m.tv_heroCtaGuide()}
 					</a>

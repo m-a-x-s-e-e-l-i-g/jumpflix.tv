@@ -12,6 +12,13 @@ type ProfileClaim = {
 	status: 'pending' | 'approved' | 'rejected';
 	created_at: string;
 };
+type VideoSubmission = {
+	id: string;
+	title: string | null;
+	source: string | null;
+	status: 'pending' | 'added' | 'declined';
+	created_at: string;
+};
 
 type MediaRelationship<Name extends string> = {
 	foreignKeyName: Name;
@@ -24,6 +31,12 @@ type MediaRelationship<Name extends string> = {
 export type Database = {
 	public: {
 		Tables: {
+			video_submissions: {
+				Row: VideoSubmission;
+				Insert: Pick<VideoSubmission, 'title' | 'source'>;
+				Update: Partial<Pick<VideoSubmission, 'title' | 'status'>>;
+				Relationships: [];
+			};
 			profile_favorites: {
 				Row: ProfileFavorite;
 				Insert: Pick<ProfileFavorite, 'user_id' | 'slot'> & Partial<Pick<ProfileFavorite, 'media_id' | 'episode_id'>>;

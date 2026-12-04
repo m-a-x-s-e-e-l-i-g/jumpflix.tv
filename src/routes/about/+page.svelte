@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as m from '$lib/paraglide/messages';
+	import { localizeHref } from '$lib/paraglide/runtime';
 	import { withUtm } from '$lib/utils';
 	import JsonLd from '$lib/components/JsonLd.svelte';
 	const description =
@@ -401,7 +402,8 @@
 				icon around the site.
 			</p>
 			<p>
-				Submitting missing films is also super valuable. However this backlog is still huge, and I like to add stuff gradually.
+				You can suggest a missing film and follow its status in the
+				<a class="underline underline-offset-4" href={localizeHref('/submissions')}>public submission queue</a>.
 			</p>
 
 			<div class="rounded-2xl border border-border bg-background/40 p-5">

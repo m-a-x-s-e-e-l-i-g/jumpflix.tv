@@ -207,6 +207,7 @@
 				decoding="async"
 				width={230}
 				height={345}
+				sizes="(max-width: 640px) 45vw, 230px"
 				class={`${baseImageClass} ${imageOpacityClass}`}
 				onload={handleLoaded}
 				onerror={() => {

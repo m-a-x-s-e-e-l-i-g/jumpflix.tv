@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { getLocale, localizeHref } from '$lib/paraglide/runtime';
 	import { getUrlForItem } from '$lib/tv/slug';
+	import { responsivePoster } from '$lib/tv/poster-variants';
 	import BadgeCheck from '@lucide/svelte/icons/badge-check';
 	import Instagram from '@lucide/svelte/icons/instagram';
 	import Youtube from '@lucide/svelte/icons/youtube';
@@ -59,7 +60,13 @@
 {#snippet artwork(media: Pick<Title, 'thumbnail'>)}
 	<div class="artwork">
 		{#if media.thumbnail}
-			<img src={media.thumbnail} alt="" loading="lazy" decoding="async" />
+			<img
+				src={media.thumbnail}
+				{...responsivePoster(media.thumbnail, 'auto, 200px')}
+				alt=""
+				loading="lazy"
+				decoding="async"
+			/>
 		{:else}
 			<Film class="size-7 text-muted-foreground" aria-hidden="true" />
 		{/if}

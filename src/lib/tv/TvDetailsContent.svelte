@@ -1286,7 +1286,16 @@
 						</div>
 					{/if}
 					{#if resolvedPosterUrl}
-						<CatalogImage src={displayPosterUrl} alt={selected.title} width={540} height={810} loading="eager" fetchpriority="high" decoding="async" />
+						<CatalogImage
+							src={displayPosterUrl}
+							alt={selected.title}
+							width={540}
+							height={810}
+							sizes="(max-width: 640px) 240px, 320px"
+							loading="eager"
+							fetchpriority="high"
+							decoding="async"
+						/>
 					{:else}
 						<div class="detail-poster-fallback"></div>
 					{/if}

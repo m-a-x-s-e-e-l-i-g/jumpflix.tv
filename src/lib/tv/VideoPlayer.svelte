@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
 	import { browser } from '$app/env';
+	import { responsivePoster } from './poster-variants';
 	import type { MediaPlayerElement } from 'vidstack/elements';
 	import PlayIcon from 'lucide-svelte/icons/play';
 	import PauseIcon from 'lucide-svelte/icons/pause';
@@ -3035,7 +3036,12 @@
 				{#if cornerBadge}
 					<div class="player-corner-badge" aria-live="polite" data-jumpflix-gesture-ignore="true">
 						{#if cornerBadge.poster}
-							<img class="player-corner-badge__poster" src={cornerBadge.poster} alt="" />
+							<img
+								class="player-corner-badge__poster"
+								src={cornerBadge.poster}
+								{...responsivePoster(cornerBadge.poster, '60px')}
+								alt=""
+							/>
 						{/if}
 						<div class="player-corner-badge__copy">
 							<p class="player-corner-badge__eyebrow">{cornerBadge.eyebrow}</p>

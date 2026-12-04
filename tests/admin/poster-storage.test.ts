@@ -4,8 +4,13 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import { isSignedPosterJob, posterRequest, signPosterJob } from '../../src/lib/server/poster-jobs';
 import { uploadPoster } from '../../src/lib/server/poster-storage';
+import {
+	BUNNY_POSTER_BASE,
+	posterSources,
+	responsivePoster
+} from '../../src/lib/tv/poster-variants';
 
-test('uploads a portrait WebP to Bunny with an immutable checksum-based URL', async (t) => {
+test('uploads responsive WebPs before publishing the checksum-based original', async (t) => {
 	const image = await sharp({
 		create: { width: 160, height: 90, channels: 3, background: '#ad1122' }
 	})
@@ -16,6 +21,7 @@ test('uploads a portrait WebP to Bunny with an immutable checksum-based URL', as
 		publicUrl: 'https://cdn.example.test',
 		accessKey: 'storage-secret'
 	};
+	const uploaded: { url: string; width: number }[] = [];
 	const put = t.mock.method(
 		globalThis,
 		'fetch',
@@ -24,14 +30,18 @@ test('uploads a portrait WebP to Bunny with an immutable checksum-based URL', as
 			const bytes = Buffer.from(init?.body as Uint8Array);
 			const checksum = createHash('sha256').update(bytes).digest('hex');
 			const { width, height, format } = await sharp(bytes).metadata();
-			assert.deepEqual({ width, height, format }, { width: 1024, height: 1536, format: 'webp' });
+			assert.equal(format, 'webp');
+			assert.equal(height, width * 1.5);
 			assert.equal(init?.method, 'PUT');
 			assert.equal(headers.get('accesskey'), storage.accessKey);
 			assert.equal(headers.get('checksum'), checksum.toUpperCase());
-			assert.equal(
-				String(url),
-				`${storage.storageUrl}/images/posters/film-${checksum.slice(0, 20)}.webp`
-			);
+			uploaded.push({ url: String(url), width });
+			if (width === 1024) {
+				assert.equal(
+					String(url),
+					`${storage.storageUrl}/images/posters/film-${checksum.slice(0, 20)}.webp`
+				);
+			}
 			return new Response(null, { status: 201 });
 		}
 	);
@@ -40,9 +50,27 @@ test('uploads a portrait WebP to Bunny with an immutable checksum-based URL', as
 		posterUrl,
 		/^https:\/\/cdn\.example\.test\/images\/posters\/film-[0-9a-f]{20}\.webp$/
 	);
+	const original = { url: posterUrl.replace(storage.publicUrl, storage.storageUrl), width: 1024 };
+	const { variants } = posterSources(original.url);
+	assert.deepEqual(uploaded.at(-1), original);
+	assert.deepEqual(
+		uploaded.slice(0, -1).sort((a, b) => a.width - b.width),
+		variants.map(({ src, width }) => ({ url: src, width }))
+	);
 	assert.equal(await uploadPoster(storage, image, 'film'), posterUrl);
 	await assert.rejects(uploadPoster(storage, Buffer.from('not an image'), 'film'));
-	assert.equal(put.mock.callCount(), 2);
+	assert.equal(put.mock.callCount(), (variants.length + 1) * 2);
+});
+
+test('declares accurate srcset widths even when a legacy poster is smaller than the upload standard', () => {
+	const original = `${BUNNY_POSTER_BASE}join-or-die-seneca-schwartz-parkour-documentary.webp`;
+	const { srcset, sizes } = responsivePoster(original, '200px');
+	assert.deepEqual(
+		srcset?.split(', ').map((candidate) => candidate.split(' ').at(-1)),
+		['160w', '256w', '300w']
+	);
+	assert.equal(sizes, '200px');
+	assert.deepEqual(responsivePoster('https://example.test/other.webp', '200px'), {});
 });
 
 test('validates poster input and signs each background job separately', () => {

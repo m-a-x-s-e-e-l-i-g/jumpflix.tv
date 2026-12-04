@@ -10,6 +10,7 @@
 	import AuthDialog from '$lib/components/AuthDialog.svelte';
 	import Button from '$lib/components/ui/Button.svelte';
 	import type { ContentItem } from '$lib/tv/types';
+	import { responsivePoster } from '$lib/tv/poster-variants';
 	import { getUserRating, getMediaRatingSummary, saveRating, deleteRating } from '$lib/ratings';
 	import { createEventDispatcher, onMount, tick } from 'svelte';
 	import { user as authUser } from '$lib/stores/authStore';
@@ -277,6 +278,7 @@
 				{#if movie?.thumbnail}
 					<img
 						src={movie.thumbnail}
+						{...responsivePoster(movie.thumbnail, 'auto, 56px')}
 						alt={movie.title ? `${movie.title} poster` : 'Movie poster'}
 						width="64"
 						height="96"

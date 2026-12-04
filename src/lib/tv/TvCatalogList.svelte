@@ -231,6 +231,7 @@
 								decoding="async"
 								width={120}
 								height={180}
+								sizes="(max-width: 767px) 5rem, 7rem"
 							/>
 						{:else}
 							<div class="catalog-thumb-fallback">{item.title}</div>

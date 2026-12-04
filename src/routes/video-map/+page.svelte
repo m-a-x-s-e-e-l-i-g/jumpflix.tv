@@ -2,6 +2,7 @@
 	import { browser } from '$app/env';
 	import { onMount } from 'svelte';
 	import { getParkourSpotUrl } from '$lib/utils';
+	import { responsivePoster } from '$lib/tv/poster-variants';
 	import type { PageData } from './$types';
 
 	import 'leaflet/dist/leaflet.css';
@@ -529,7 +530,13 @@
 								{#each spot.videos as video (`${video.type}:${video.id}`)}
 									<a href={video.href} class="video-card">
 										{#if video.thumbnail}
-											<img src={video.thumbnail} alt={video.title} loading="lazy" decoding="async" />
+											<img
+												src={video.thumbnail}
+												{...responsivePoster(video.thumbnail, 'auto, 64px')}
+												alt={video.title}
+												loading="lazy"
+												decoding="async"
+											/>
 										{:else}
 											<div class="video-thumb-fallback" aria-hidden="true">No image</div>
 										{/if}

@@ -95,7 +95,7 @@ Returns full metadata for a JumpFlix video, including all approved spot chapters
   "type": "movie",
   "title": "My Parkour Film",
   "description": "A short film about parkour.",
-  "thumbnail": "https://www.jumpflix.tv/images/posters/my-parkour-film.webp",
+  "thumbnail": "https://jumpflix-posters.b-cdn.net/images/posters/my-parkour-film.webp",
   "year": "2023",
   "duration": "12m",
   "creators": ["Jane Doe"],

@@ -49,22 +49,8 @@ const handleParaglide: Handle = ({ event, resolve }) =>
 		);
 	});
 
-const handleLocalPosterRedirect: Handle = ({ event, resolve }) => {
-	if (dev && event.url.pathname.startsWith('/images/posters/')) {
-		return Response.redirect(
-			`https://jumpflix-posters.b-cdn.net${event.url.pathname}${event.url.search}`
-		);
-	}
-	return resolve(event);
-};
-
 // Keep CSRF guard for site forms while allowing OAuth protocol endpoints.
-export const handle: Handle = sequence(
-	handleLocalPosterRedirect,
-	handleCsrf,
-	handleSupabase,
-	handleParaglide
-);
+export const handle: Handle = sequence(handleCsrf, handleSupabase, handleParaglide);
 
 export const handleError: HandleServerError = async ({ kind, error, event }) => {
 	if (kind === 'app') return;

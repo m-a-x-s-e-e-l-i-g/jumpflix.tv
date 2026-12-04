@@ -33,7 +33,7 @@
 	let thumbnailUrl = $state('');
 	let posterUrl = $state('');
 	let posterFilename = $state('');
-	let posterTouched = $state(false);
+	let posterFilenameTouched = $state(false);
 	let blurhash = $state('');
 	let externalUrl = $state(submission?.sourceUrl ?? '');
 	let trakt = $state('');
@@ -43,7 +43,6 @@
 	let provider = $state('');
 	let generatingPoster = $state(false);
 	let posterGenerationError = $state('');
-	let generatedPosterPreviewUrl = $state('');
 	let generatedPosterSourceLabel = $state('');
 	let includeTitleInPosterPrompt = $state(false);
 	let uploadingPoster = $state(false);
@@ -135,12 +134,12 @@
 	);
 	let seriesPosterUrl = $state('');
 	let seriesPosterFilename = $state('');
+	let seriesPosterFilenameTouched = $state(false);
 	let seriesBlurhash = $state('');
 	let generatingSeriesBlurhash = $state(false);
 	let seriesBlurhashError = $state('');
 	let generatingSeriesPoster = $state(false);
 	let seriesPosterGenerationError = $state('');
-	let seriesGeneratedPosterPreviewUrl = $state('');
 	let seriesGeneratedPosterSourceLabel = $state('');
 	let seriesIncludeTitleInPoster = $state(false);
 	let uploadingSeriesPoster = $state(false);
@@ -192,22 +191,16 @@
 	}
 
 	function usePoster(result: PosterResult, series: boolean) {
-		const name = result.posterUrl.split('/').at(-1)?.replace(/-[0-9a-f]{20}(?=\.webp$)/, '') ?? '';
 		const source = result.sourceWidth && result.sourceHeight
 			? `${result.sourceWidth}×${result.sourceHeight} thumbnail used`
 			: '';
 		if (series) {
 			seriesPosterUrl = result.posterUrl;
-			seriesPosterFilename = name;
-			seriesGeneratedPosterPreviewUrl = result.posterUrl;
 			seriesGeneratedPosterSourceLabel = source;
 			seriesBlurhash = '';
 		} else {
 			posterUrl = result.posterUrl;
-			posterFilename = name;
-			generatedPosterPreviewUrl = result.posterUrl;
 			generatedPosterSourceLabel = source;
-			posterTouched = true;
 			blurhash = '';
 		}
 	}
@@ -228,7 +221,8 @@
 			if (file.size > 4 * 1024 * 1024) throw new Error('Choose a poster under 4 MB.');
 			const body = new FormData();
 			body.set('poster', file);
-			body.set('slug', series ? seriesSlug : slug);
+			const filename = (series ? seriesPosterFilename : posterFilename).trim();
+			body.set('slug', filename.replace(/\.webp$/i, '') || (series ? seriesSlug : slug));
 			const response = await fetch('/api/admin/upload-poster', { method: 'POST', body, signal: posterRequests.signal });
 			const result = await response.json().catch(() => ({}));
 			if (!response.ok || !result.posterUrl) throw new Error(result.message || 'Could not upload the poster.');
@@ -268,9 +262,8 @@
 				? `${slugify(seriesTitle)}-${seriesYear}`
 				: slugify(seriesTitle);
 		}
-		if (!seriesGeneratedPosterPreviewUrl && (!seriesPosterFilename || seriesPosterFilename === `${seriesSlug}.webp`)) {
+		if (!seriesPosterFilenameTouched) {
 			seriesPosterFilename = seriesSlug ? `${seriesSlug}.webp` : '';
-			seriesPosterUrl = seriesSlug ? `/images/posters/${seriesSlug}.webp` : '';
 		}
 	}
 
@@ -368,15 +361,9 @@
 			seriesDescription = cleanImportedDescription(data.description ?? '');
 			seriesYear = data.year || '';
 			seriesCreators = data.channelName || '';
-			if (!seriesSlugTouched) {
-				seriesSlug = seriesYear ? `${slugify(seriesTitle)}-${seriesYear}` : slugify(seriesTitle);
-				if (!seriesGeneratedPosterPreviewUrl) {
-					seriesPosterFilename = seriesSlug ? `${seriesSlug}.webp` : '';
-					seriesPosterUrl = seriesSlug ? `/images/posters/${seriesSlug}.webp` : '';
-				}
-			}
+			updateSeriesSlug();
 			playlistFetched = true;
-			if (submission && previewItems[0] && seriesSlug && !seriesGeneratedPosterPreviewUrl) {
+			if (submission && previewItems[0] && seriesSlug && !seriesPosterUrl) {
 				void generateSeriesPoster(submission.id);
 			}
 		} catch (err: unknown) {
@@ -586,16 +573,10 @@
 	}
 
 
-	function updatePosterUrlFromSlug() {
-		if (posterTouched) return;
+	function updatePosterFilename() {
+		if (posterFilenameTouched) return;
 		const s = slug.trim();
 		posterFilename = s ? `${s}.webp` : '';
-		posterUrl = s ? `/images/posters/${s}.webp` : '';
-	}
-
-	function updatePosterUrlFromFilename() {
-		const fn = posterFilename.trim();
-		posterUrl = fn ? `/images/posters/${fn}` : '';
 	}
 
 	function isHttpUrl(value: string): boolean {
@@ -680,7 +661,7 @@
 		if (!slugTouched) {
 			slug = year ? `${slugify(title)}-${year}` : slugify(title);
 		}
-		updatePosterUrlFromSlug();
+		updatePosterFilename();
 	}
 
 	function extractVideoId(url: string): string | null {
@@ -935,9 +916,9 @@
 			if (!slugTouched) {
 				slug = year ? `${slugify(title)}-${year}` : slugify(title);
 			}
-			updatePosterUrlFromSlug();
+			updatePosterFilename();
 			metaFetched = true;
-			if (submission && slug && !posterTouched && (isYouTubeVideoId(videoId) || (vimeoId && thumbnailUrl))) {
+			if (submission && slug && !posterUrl && (isYouTubeVideoId(videoId) || (vimeoId && thumbnailUrl))) {
 				void generatePosterFromThumbnail(submission.id);
 			}
 		} catch (err: unknown) {
@@ -1266,9 +1247,7 @@
 								bind:value={seriesSlug}
 								oninput={() => {
 									seriesSlugTouched = true;
-									if (seriesGeneratedPosterPreviewUrl) return;
-									seriesPosterFilename = seriesSlug ? `${seriesSlug}.webp` : '';
-									seriesPosterUrl = seriesSlug ? `/images/posters/${seriesSlug}.webp` : '';
+									updateSeriesSlug();
 								}}
 								placeholder="auto-generated from title"
 								class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
@@ -1388,23 +1367,11 @@
 						<input
 							type="text"
 							bind:value={seriesPosterFilename}
-							oninput={() => {
-								seriesPosterUrl = seriesPosterFilename
-									? `/images/posters/${seriesPosterFilename}`
-									: '';
-								seriesGeneratedPosterPreviewUrl = '';
-								seriesGeneratedPosterSourceLabel = '';
-							}}
-							onblur={() => {
-								if (seriesPosterFilename && !/\.webp$/i.test(seriesPosterFilename.trim())) {
-									seriesPosterFilename = `${seriesPosterFilename.trim()}.webp`;
-									seriesPosterUrl = `/images/posters/${seriesPosterFilename}`;
-								}
-							}}
+							oninput={() => (seriesPosterFilenameTouched = true)}
 							placeholder="e.g. my-series-2024.webp"
 							class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
 						/>
-						<p class="text-xs text-white/50">Filename for generated poster (no path needed)</p>
+						<p class="text-xs text-white/50">Filename for the next generated or uploaded poster</p>
 					</label>
 
 					<label class="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
@@ -1444,11 +1411,11 @@
 					{#if seriesPosterGenerationError}
 						<p class="text-xs text-yellow-300">{seriesPosterGenerationError}</p>
 					{/if}
-					{#if seriesGeneratedPosterPreviewUrl}
+					{#if seriesPosterUrl}
 						<div class="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
 							<p class="text-xs text-white/60">Poster preview</p>
 							<img
-								src={seriesGeneratedPosterPreviewUrl}
+								src={seriesPosterUrl}
 								alt="Poster preview"
 								class="aspect-[2/3] w-full max-w-xs rounded-lg border border-white/10 object-cover"
 							/>
@@ -1577,7 +1544,7 @@
 							bind:value={slug}
 							oninput={() => {
 								slugTouched = true;
-								updatePosterUrlFromSlug();
+								updatePosterFilename();
 							}}
 							placeholder="auto-generated from title"
 							class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
@@ -1718,7 +1685,6 @@
 						/>
 					{/if}
 					<input type="hidden" name="thumbnail" value={posterUrl} />
-					<p class="text-xs text-white/50">Poster path will be generated from the filename below.</p>
 				</label>
 
 				<label class="block space-y-1.5">
@@ -1737,22 +1703,11 @@
 					<input
 						type="text"
 						bind:value={posterFilename}
-						oninput={() => {
-							posterTouched = true;
-							updatePosterUrlFromFilename();
-							generatedPosterPreviewUrl = '';
-							generatedPosterSourceLabel = '';
-						}}
-						onblur={() => {
-							if (posterFilename && !/\.webp$/i.test(posterFilename.trim())) {
-								posterFilename = `${posterFilename.trim()}.webp`;
-								updatePosterUrlFromFilename();
-							}
-						}}
+						oninput={() => (posterFilenameTouched = true)}
 						placeholder="e.g. my-movie-2024.webp"
 						class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
 					/>
-					<p class="text-xs text-white/50">Filename for generated poster (no path needed)</p>
+					<p class="text-xs text-white/50">Filename for the next generated or uploaded poster</p>
 				</label>
 
 				<label class="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
@@ -1796,11 +1751,11 @@
 				{#if posterGenerationError}
 					<p class="text-xs text-yellow-300">{posterGenerationError}</p>
 				{/if}
-				{#if generatedPosterPreviewUrl}
+				{#if posterUrl}
 					<div class="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
 						<p class="text-xs text-white/60">Poster preview</p>
 						<img
-							src={generatedPosterPreviewUrl}
+							src={posterUrl}
 							alt="Poster preview"
 							class="aspect-[2/3] w-full max-w-xs rounded-lg border border-white/10 object-cover"
 						/>

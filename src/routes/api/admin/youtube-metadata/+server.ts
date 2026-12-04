@@ -1,3 +1,4 @@
+import { YOUTUBE_DATA_API_KEY } from '$app/env/private';
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { requireAdmin } from '$lib/server/admin';
@@ -26,7 +27,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	const videoId = url.searchParams.get('videoId')?.trim();
 	if (!videoId || !isYouTubeVideoId(videoId)) throw error(400, 'Invalid YouTube video ID.');
 
-	const metadata = await fetchYouTubeImportMetadata(videoId);
+	const metadata = await fetchYouTubeImportMetadata(videoId, fetch, YOUTUBE_DATA_API_KEY?.trim());
 	if (!metadata)
 		throw error(502, 'YouTube did not return video details. Try again or fill them in below.');
 	const { lengthSeconds, ...fields } = metadata;

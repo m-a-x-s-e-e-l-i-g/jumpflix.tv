@@ -3,8 +3,8 @@
 	import type { ContentItem, ContentWarning, Episode, Movie } from './types';
 	import { isContentUnavailable, isInlinePlayable } from './utils';
 	import { getUrlForItem, getEpisodeUrl } from './slug';
-	import { browser, dev } from '$app/env';
-	import { Image } from '@unpic/svelte';
+	import { browser } from '$app/env';
+	import CatalogImage from './CatalogImage.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
@@ -1286,7 +1286,7 @@
 						</div>
 					{/if}
 					{#if resolvedPosterUrl}
-						<Image src={displayPosterUrl} alt={selected.title} width={540} height={810} layout="constrained" cdn={dev ? undefined : 'netlify'} loading="eager" fetchpriority="high" decoding="async" />
+						<CatalogImage src={displayPosterUrl} alt={selected.title} width={540} height={810} loading="eager" fetchpriority="high" decoding="async" />
 					{:else}
 						<div class="detail-poster-fallback"></div>
 					{/if}

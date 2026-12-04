@@ -1,8 +1,13 @@
 const metadataLabel =
-	'credits?|cast|crew|athletes?|starring|featuring|director|editor|filmmaker|filming|editing|cinematography|production|camera|gear|filmed by|shot by|edited by|produced by|directed by|music(?: by)?|songs?|soundtrack|tracklist|chapters|timestamps|socials?|instagram|tiktok|links?|website|contact|sponsors?';
+	'credits?|cast(?:\\s*(?:&|and)\\s*crew)?|crew|athletes?|starring|featuring|director|editor|filmmaker|filming|editing|cinematography|production|camera|gear|filmed by|shot by|edited by|produced by|directed by|music(?: by)?|songs?|soundtrack|tracklist|chapters|timestamps|socials?|instagram|tiktok|links?|website|contact|sponsors?';
 const metadataHeading = new RegExp(`^(?:${metadataLabel})\\s*:?$`, 'i');
+const creditRole = 'film(?:ed|ing)?|shot|edit(?:ed|ing)?|written|directed|produced|music';
+const creditLine = new RegExp(
+	`^(?:a )?(?:${creditRole})(?:\\s*(?:&|and|/|,)\\s*(?:${creditRole}))* by\\b`,
+	'i'
+);
 const metadataLine = new RegExp(
-	`^(?:(?:${metadataLabel})(?:\\s*[:–—]|\\s+-\\s)|(?:a film|film(?:ed)?|shot|edit(?:ed)?|directed|produced|music) by\\b|(?:follow|subscribe|support) (?:us|me|to)\\b|(?:video|filmed|edited) (?:and|&) (?:edited|filmed) by\\b|(?:instagram|tiktok)\\s+@|\\d{1,2}:\\d{2}(?::\\d{2})?\\s)`,
+	`^(?:(?:${metadataLabel})(?:\\s*[:–—]|\\s+-\\s)|(?:follow|subscribe|support) (?:us|me|to)\\b|(?:instagram|tiktok)\\s+@|\\d{1,2}:\\d{2}(?::\\d{2})?\\s)`,
 	'i'
 );
 const markdownLink = /\[([^\]\n]+)\]\((?:https?:\/\/|www\.)[^\s)]+\)/giu;
@@ -28,7 +33,7 @@ export function cleanImportedDescription(source: string): string {
 			metadataBlock = true;
 			continue;
 		}
-		if (metadataBlock || metadataLine.test(label)) continue;
+		if (metadataBlock || creditLine.test(label) || metadataLine.test(label)) continue;
 		if (/^\[[^\]]+\]\((?:https?:\/\/|www\.)[^\s)]+\)$/iu.test(label)) continue;
 
 		const cleaned = line

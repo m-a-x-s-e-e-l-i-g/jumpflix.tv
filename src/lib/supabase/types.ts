@@ -692,6 +692,10 @@ export type Database = {
 			};
 		};
 		Views: {
+			catalog_community_ranks: {
+				Row: { media_id: number; community_rank: number };
+				Relationships: [];
+			};
 			media_ratings_summary: {
 				Row: {
 					media_id: number;

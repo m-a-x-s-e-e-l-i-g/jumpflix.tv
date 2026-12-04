@@ -315,13 +315,18 @@ export async function fetchAllContent(options: { maxAgeMs?: number } = {}): Prom
 
 			const rows = data as unknown as MediaItemWithSeasonsAndTracks[];
 			const summaryByMediaId = new Map<number, MediaRatingSummaryRow>();
+			const communityRankByMediaId = new Map<number, number>();
 
 			const mediaIds = rows.map((row) => row.id);
 			if (mediaIds.length) {
-				const { data: ratingRows, error: ratingsError } = await supabase
-					.from('media_ratings_summary')
-					.select('*')
-					.in('media_id', mediaIds);
+				const [{ data: ratingRows, error: ratingsError }, ranks] = await Promise.all([
+					supabase.from('media_ratings_summary').select('*').in('media_id', mediaIds),
+					supabase
+						.from('catalog_community_ranks')
+						.select('media_id, community_rank')
+						.in('media_id', mediaIds)
+						.abortSignal(AbortSignal.timeout(2500))
+				]);
 
 				if (ratingsError) {
 					console.warn('[content-service] Failed to load rating summaries:', ratingsError);
@@ -330,10 +335,21 @@ export async function fetchAllContent(options: { maxAgeMs?: number } = {}): Prom
 						summaryByMediaId.set(summary.media_id, summary);
 					}
 				}
+				if (ranks.error) {
+					console.warn('[content-service] Failed to load community ranks:', ranks.error);
+				}
+				for (const { media_id, community_rank } of ranks.data ?? []) {
+					communityRankByMediaId.set(media_id, community_rank);
+				}
 			}
 			const items: ContentItem[] = rows.map((row) => {
 				const ratingSummary = summaryByMediaId.get(row.id) ?? null;
-				return isSeriesRow(row) ? mapSeries(row, ratingSummary) : mapMovie(row, ratingSummary);
+				const item = isSeriesRow(row)
+					? mapSeries(row, ratingSummary)
+					: mapMovie(row, ratingSummary);
+				const communityRank = communityRankByMediaId.get(row.id);
+				if (communityRank !== undefined) item.communityRank = communityRank;
+				return item;
 			});
 
 			const sorted = items.sort((a, b) => a.title.localeCompare(b.title));

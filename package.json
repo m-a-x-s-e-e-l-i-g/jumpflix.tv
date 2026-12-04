@@ -69,6 +69,7 @@
 	"dependencies": {
 		"@khmyznikov/pwa-install": "^0.5.8",
 		"@modelcontextprotocol/sdk": "^1.32.0",
+		"@netlify/blobs": "^11.1.12",
 		"@supabase/ssr": "^0.7.0",
 		"@supabase/supabase-js": "^2.78.0",
 		"@tabler/icons-svelte": "^3.41.1",

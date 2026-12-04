@@ -41,19 +41,37 @@ const handleCsrf: Handle = async ({ event, resolve }) => {
 
 const handleParaglide: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ request, locale }) => {
-		return resolve({ ...event, request }, {
-			transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale)
-		});
+		return resolve(
+			{ ...event, request },
+			{
+				transformPageChunk: ({ html }) => html.replace('%paraglide.lang%', locale)
+			}
+		);
 	});
 
+const handleLocalPosterRedirect: Handle = ({ event, resolve }) => {
+	if (dev && event.url.pathname.startsWith('/images/posters/')) {
+		return Response.redirect(
+			`https://jumpflix-posters.b-cdn.net${event.url.pathname}${event.url.search}`
+		);
+	}
+	return resolve(event);
+};
+
 // Keep CSRF guard for site forms while allowing OAuth protocol endpoints.
-export const handle: Handle = sequence(handleCsrf, handleSupabase, handleParaglide);
+export const handle: Handle = sequence(
+	handleLocalPosterRedirect,
+	handleCsrf,
+	handleSupabase,
+	handleParaglide
+);
 
 export const handleError: HandleServerError = async ({ kind, error, event }) => {
 	if (kind === 'app') return;
 
 	const errorId = crypto.randomUUID();
-	const { status, message } = kind === 'unknown' ? { status: 500, message: 'Internal Error' } : error;
+	const { status, message } =
+		kind === 'unknown' ? { status: 500, message: 'Internal Error' } : error;
 
 	// Log error details (in production, you might want to send to error tracking service)
 	if (!dev) {

@@ -1065,12 +1065,12 @@
 
 	{#if submission}
 		<div class="jf-surface-soft mt-6 rounded-xl p-4 text-sm">
-			<p>Approved submission. Save this entry to move it to Added to catalog.</p>
+			<p>Saving this entry removes the submission from the queue.</p>
 			{#if submission.sourceNote}
 				<p class="mt-2 break-words whitespace-pre-wrap text-white/70">{submission.sourceNote}</p>
 			{/if}
-			<a class="mt-2 inline-block underline underline-offset-4" href={`${localizeHref('/submissions')}?status=approved`}
-				>Back to approved submissions</a
+			<a class="mt-2 inline-block underline underline-offset-4" href={localizeHref('/submissions')}
+				>Back to the submission queue</a
 			>
 		</div>
 	{/if}

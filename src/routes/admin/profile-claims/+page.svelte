@@ -39,7 +39,7 @@
 			the credits to the member’s public profile.
 		</p>
 		<ul class="grid gap-3">
-			{#each data.matches as { person, userId, displayName, reasons } (`${userId}:${person.slug}`)}
+			{#each data.matches as { person, userId, displayName, email, reasons } (`${userId}:${person.slug}`)}
 				<li class="grid gap-3 rounded-lg border border-border bg-card p-4">
 					<div class="grid gap-2 sm:grid-cols-2">
 						<div class="min-w-0">
@@ -48,6 +48,9 @@
 								class="font-semibold break-words hover:underline"
 								href={localizeHref(`/profile/${userId}`)}>{displayName}</a
 							>
+							<p class="text-sm break-words text-muted-foreground">
+								{email ?? 'Email unavailable'}
+							</p>
 						</div>
 						<div class="min-w-0">
 							<p class="text-sm text-muted-foreground">
@@ -99,6 +102,9 @@
 						class="w-fit text-sm text-muted-foreground underline"
 						href={localizeHref(`/profile/${claim.user_id}`)}>View requesting member</a
 					>
+					<p class="text-sm break-words text-muted-foreground">
+						{claim.email ?? 'Email unavailable'}
+					</p>
 					<p class="text-sm break-words whitespace-pre-wrap">{claim.evidence}</p>
 					<form class="flex flex-wrap gap-2 text-sm" method="POST" {action} use:enhance>
 						<input type="hidden" name="id" value={claim.id} />

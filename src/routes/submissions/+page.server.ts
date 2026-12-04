@@ -3,11 +3,15 @@ import { z } from 'zod';
 import { localizeHref } from '$lib/paraglide/runtime';
 import { isAdminUser, requireAdmin } from '$lib/server/admin';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
-import { saveVideoSubmission, videoSourceUrl, videoTitle } from '$lib/server/video-submissions';
+import {
+	linkSubmissionTitle,
+	saveVideoSubmission,
+	videoSourceUrl,
+	videoTitle
+} from '$lib/server/video-submissions';
 import type { Actions, PageServerLoad } from './$types';
 
 const pageSize = 30;
-const linkSubmissionTitle = 'Video link submitted';
 
 export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, follow' });
@@ -15,7 +19,8 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	const canReview = isAdminUser(user);
 	const requestedStatus = url.searchParams.get('status');
 	const status =
-		requestedStatus === 'added' || (requestedStatus === 'declined' && canReview)
+		requestedStatus === 'added' ||
+		(canReview && (requestedStatus === 'approved' || requestedStatus === 'declined'))
 			? requestedStatus
 			: 'pending';
 	const parsedPage = z.coerce
@@ -28,8 +33,10 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 	const offset = (page - 1) * pageSize;
 	const table = createSupabaseServiceClient().from('video_submissions');
 	const queue = canReview
-		? table.select('id, title, created_at, source')
-		: table.select('id, title, created_at').not('title', 'is', null);
+		? table.select('id, title, catalog_title, created_at, source')
+		: table
+				.select('id, title, catalog_title, created_at')
+				.or('title.not.is.null,catalog_title.not.is.null');
 	const result = await queue
 		.eq('status', status)
 		.order('created_at', { ascending: false })
@@ -53,12 +60,10 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
 					: null;
 			return {
 				id: submission.id,
-				title: submission.title,
+				title: submission.catalog_title ?? submission.title,
 				created_at: submission.created_at,
 				source,
-				sourceUrl: source ? videoSourceUrl(source) : null,
-				needsTitle:
-					canReview && (!submission.title || (!!source && submission.title === linkSubmissionTitle))
+				sourceUrl: source ? videoSourceUrl(source) : null
 			};
 		})
 	};
@@ -99,22 +104,13 @@ export const actions: Actions = {
 		requireAdmin(user);
 		const form = await request.formData();
 		const id = z.uuid().safeParse(form.get('id'));
-		const status = z.enum(['added', 'declined']).safeParse(form.get('status'));
+		const status = z.enum(['approved', 'declined']).safeParse(form.get('status'));
 		if (!id.success || !status.success)
 			return fail(400, { reviewMessage: 'Choose a submission and a decision.' });
-		const title = videoTitle.safeParse(form.get('public_title'));
-		if (status.data === 'added' && form.has('public_title') && !title.success)
-			return fail(400, {
-				reviewMessage: 'Enter a public title before marking this video as added.'
-			});
-
 		const service = createSupabaseServiceClient();
 		const result = await service
 			.from('video_submissions')
-			.update({
-				status: status.data,
-				...(status.data === 'added' && title.success ? { title: title.data } : {})
-			})
+			.update({ status: status.data })
 			.eq('id', id.data)
 			.eq('status', 'pending')
 			.select('id')
@@ -127,6 +123,8 @@ export const actions: Actions = {
 		}
 		if (!result.data)
 			return fail(409, { reviewMessage: 'This submission has already been reviewed.' });
-		return { reviewMessage: status.data === 'added' ? 'Marked as added.' : 'Submission declined.' };
+		if (status.data === 'approved')
+			redirect(303, `${localizeHref('/admin/add-movie')}?submission=${id.data}`);
+		return { reviewMessage: 'Submission declined.' };
 	}
 };

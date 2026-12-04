@@ -15,8 +15,9 @@ type ProfileClaim = {
 type VideoSubmission = {
 	id: string;
 	title: string | null;
+	catalog_title: string | null;
 	source: string | null;
-	status: 'pending' | 'added' | 'declined';
+	status: 'pending' | 'approved' | 'added' | 'declined';
 	created_at: string;
 };
 
@@ -734,6 +735,14 @@ export type Database = {
 			};
 		};
 		Functions: {
+			save_catalog_entry: {
+				Args: { entry: Json; submission_id: string | null; seasons?: Json };
+				Returns: {
+					id: number;
+					slug: string;
+					created_seasons: { id: number; season_number: number }[];
+				}[];
+			};
 			delete_user_account: {
 				Args: Record<string, never>;
 				Returns: undefined;

@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { createSupabaseServiceClient } from './supabaseClient';
 import { trySendTelegramMessage } from './telegram';
 
+export const linkSubmissionTitle = 'Video link submitted';
+
 export const videoTitle = z
 	.string()
 	.trim()

@@ -19,6 +19,7 @@
 	let fetchingMeta = $state(false);
 	let metaError = $state('');
 	let metaFetched = $state(false);
+	let metaPartial = $state(false);
 
 	// Form fields
 	let title = $state(submission?.title ?? '');
@@ -827,6 +828,8 @@
 	}
 
 	async function fetchMetadata() {
+		metaFetched = false;
+		metaPartial = false;
 		const source = parseSource(sourceUrl);
 		if (!source) {
 			metaError =
@@ -871,9 +874,10 @@
 				throw new Error(msg || `HTTP ${res.status}`);
 			}
 			const data = await res.json();
-			title = data.title || title;
+			const keepManualDetails = data.partial === true && videoId === source.id;
+			if (!keepManualDetails || !title) title = data.title || title;
 			const rawDescription = typeof data.description === 'string' ? data.description : '';
-			description = cleanImportedDescription(rawDescription);
+			if (!keepManualDetails) description = cleanImportedDescription(rawDescription);
 			const rawAuthor = typeof data.author === 'string' ? data.author : '';
 
 			let normalized: { creators: string[]; athletes: string[] } | null = null;
@@ -890,10 +894,14 @@
 				}
 			}
 
-			year = data.year || '';
-			duration = data.duration || '';
-			creators = uniqueList([rawAuthor, ...(normalized?.creators ?? [])]).join(', ');
-			starring = uniqueList(normalized?.athletes ?? []).join(', ');
+			if (!keepManualDetails) {
+				year = data.year || '';
+				duration = data.duration || '';
+				starring = uniqueList(normalized?.athletes ?? []).join(', ');
+			}
+			if (!keepManualDetails || !creators) {
+				creators = uniqueList([rawAuthor, ...(normalized?.creators ?? [])]).join(', ');
+			}
 			if (source.provider === 'youtube') {
 				provider = source.provider;
 				externalUrl = source.externalUrl;
@@ -918,6 +926,7 @@
 			}
 			updatePosterFilename();
 			metaFetched = true;
+			metaPartial = data.partial === true;
 			if (submission && slug && !posterUrl && (isYouTubeVideoId(videoId) || (vimeoId && thumbnailUrl))) {
 				void generatePosterFromThumbnail(submission.id);
 			}
@@ -1140,7 +1149,11 @@
 		{#if playlistError}
 			<p class="mt-2 text-xs text-red-300">{playlistError}</p>
 		{/if}
-		{#if metaFetched && !metaError}
+		{#if metaPartial}
+			<p class="mt-2 text-xs text-yellow-300" role="status">
+				YouTube shared basic details. Review the title and channel, then fill in any missing fields.
+			</p>
+		{:else if metaFetched && !metaError}
 			<p class="mt-2 text-xs text-green-300">✓ Source loaded — review and edit below.</p>
 		{/if}
 		{#if playlistFetched && !playlistError}

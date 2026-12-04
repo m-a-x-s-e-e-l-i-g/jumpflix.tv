@@ -1,7 +1,7 @@
 import { decode } from 'html-entities';
 import { z } from 'zod';
 import { isYouTubeVideoId } from '../youtube-thumbnails';
-import { extractYouTubePlayerResponse } from './video-metadata';
+import { extractYouTubePlayerResponse, fetchYouTubeOEmbed } from './video-metadata';
 import { scrapePlaylistInfo } from './youtube-playlist.server';
 
 export const linkSubmissionTitle = 'Video link submitted';
@@ -94,19 +94,16 @@ export async function lookupSubmissionTitle(source: SubmissionSource): Promise<s
 	try {
 		if (source.kind === 'playlist')
 			return publicTitle((await scrapePlaylistInfo(source.id, signal)).title);
-		const video =
-			source.kind === 'youtube' ? `https://www.youtube.com/watch?v=${source.id}` : source.url;
-		const endpoint = new URL(
-			source.kind === 'youtube'
-				? 'https://www.youtube.com/oembed'
-				: 'https://vimeo.com/api/oembed.json'
-		);
-		endpoint.searchParams.set('url', video);
-		endpoint.searchParams.set('format', 'json');
-		const response = await fetch(endpoint, { signal, redirect: 'error' });
-		const metadata = response.ok ? await response.json().catch(() => null) : null;
-		const title = publicTitle(metadata?.title);
-		if (title || source.kind === 'vimeo') return title;
+		if (source.kind === 'vimeo') {
+			const endpoint = new URL('https://vimeo.com/api/oembed.json');
+			endpoint.searchParams.set('url', source.url);
+			endpoint.searchParams.set('format', 'json');
+			const response = await fetch(endpoint, { signal, redirect: 'error' });
+			return response.ok ? publicTitle((await response.json())?.title) : null;
+		}
+		const title = publicTitle((await fetchYouTubeOEmbed(source.id, signal))?.title);
+		if (title) return title;
+		const video = `https://www.youtube.com/watch?v=${source.id}`;
 		const watch = await fetch(video, { signal, redirect: 'error' });
 		if (!watch.ok) return null;
 		const details = extractYouTubePlayerResponse(await watch.text())?.videoDetails;

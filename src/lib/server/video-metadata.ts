@@ -1,6 +1,7 @@
 import { movieVideoSource, type VideoMetadata } from '../tv/video-discovery';
 import type { Movie } from '../tv/types';
 import { verifiedDate } from '../seo';
+import { decode } from 'html-entities';
 
 export function extractYouTubePlayerResponse(html: string): Record<string, any> | null {
 	const index = html.search(
@@ -38,6 +39,57 @@ export function youtubeUploadDate(html: string, videoId: string): string | undef
 	if (player?.videoDetails?.videoId !== videoId) return undefined;
 	const date = player?.microformat?.playerMicroformatRenderer?.uploadDate;
 	return typeof date === 'string' ? verifiedDate(date) : undefined;
+}
+
+export async function fetchYouTubeOEmbed(
+	videoId: string,
+	signal: AbortSignal,
+	request = fetch
+): Promise<{ title?: unknown; author_name?: unknown } | null> {
+	const endpoint = new URL('https://www.youtube.com/oembed');
+	endpoint.searchParams.set('url', `https://www.youtube.com/watch?v=${videoId}`);
+	endpoint.searchParams.set('format', 'json');
+	const response = await request(endpoint, { signal, redirect: 'error' });
+	return response.ok ? response.json().catch(() => null) : null;
+}
+
+export async function fetchYouTubeImportMetadata(videoId: string, request = fetch) {
+	try {
+		const response = await request(`https://www.youtube.com/watch?v=${videoId}`, {
+			headers: { 'user-agent': 'Mozilla/5.0 (compatible; JumpFlixAdminBot/1.0)' },
+			signal: AbortSignal.timeout(4500)
+		});
+		if (response.ok) {
+			const html = await response.text();
+			const details = extractYouTubePlayerResponse(html)?.videoDetails;
+			if (details?.videoId === videoId && typeof details.title === 'string' && details.title) {
+				return {
+					title: details.title,
+					description: String(details.shortDescription || ''),
+					author: String(details.author || ''),
+					lengthSeconds: Number(details.lengthSeconds) || 0,
+					publishedAt: youtubeUploadDate(html, videoId) ?? '',
+					partial: false
+				};
+			}
+		}
+	} catch {
+		// Netlify can receive a watch page without player details even when a video is public.
+	}
+
+	const embed = await fetchYouTubeOEmbed(videoId, AbortSignal.timeout(3000), request).catch(
+		() => null
+	);
+	const title = typeof embed?.title === 'string' ? decode(embed.title).trim() : '';
+	if (!title) return null;
+	return {
+		title,
+		description: '',
+		author: typeof embed?.author_name === 'string' ? decode(embed.author_name).trim() : '',
+		lengthSeconds: 0,
+		publishedAt: '',
+		partial: true
+	};
 }
 
 export function vimeoUploadDate(

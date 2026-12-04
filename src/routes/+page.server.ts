@@ -25,7 +25,7 @@ export const actions: Actions = {
 		}
 		// Older versions of the form did not tell submitters that their text could become public.
 		const { error } = await saveVideoSubmission(null, submission, url.origin);
-		if (error && error.code !== '23505') {
+		if (error && error.code !== '23505' && error.code !== 'already_in_catalog') {
 			return fail(503, { message: 'Submissions are temporarily unavailable.' });
 		}
 

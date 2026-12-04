@@ -3,12 +3,13 @@ import { z } from 'zod';
 import { localizeHref } from '$lib/paraglide/runtime';
 import { isAdminUser, requireAdmin } from '$lib/server/admin';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
+import { saveVideoSubmission } from '$lib/server/video-submissions';
 import {
 	linkSubmissionTitle,
-	saveVideoSubmission,
+	looksLikeVideoLink,
 	videoSourceUrl,
 	videoTitle
-} from '$lib/server/video-submissions';
+} from '$lib/server/video-submission-source';
 import type { Actions, PageServerLoad } from './$types';
 
 const pageSize = 30;
@@ -78,11 +79,9 @@ export const actions: Actions = {
 			.parse(form.get('submission') ?? form.get('title'))
 			.trim();
 		const draft = input.slice(0, 400);
-		const linkOnly = form.has('submission') && /^(?:https?:|www\.|[a-z][\w+.-]*:\/\/)/i.test(input);
+		const linkOnly = form.has('submission') && looksLikeVideoLink(input);
 		const sourceInput = linkOnly ? input : z.string().catch('').parse(form.get('source')).trim();
-		const source = sourceInput
-			? videoSourceUrl(/^www\./i.test(sourceInput) ? `https://${sourceInput}` : sourceInput)
-			: null;
+		const source = sourceInput ? videoSourceUrl(sourceInput) : null;
 		if (sourceInput && (!source || sourceInput.length > 400))
 			return fail(400, { submitError: 'Enter a valid HTTP or HTTPS video link.', draft });
 		const title = videoTitle.safeParse(linkOnly ? linkSubmissionTitle : input);
@@ -93,6 +92,8 @@ export const actions: Actions = {
 			});
 
 		const result = await saveVideoSubmission(title.data, source, url.origin);
+		if (result.error?.code === 'already_in_catalog')
+			return fail(409, { submitError: 'This video is already in the Jumpflix catalog.', draft });
 		if (result.error?.code === '23505')
 			return fail(409, { submitError: 'This video is already in the submission queue.', draft });
 		if (result.error)

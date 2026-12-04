@@ -243,9 +243,11 @@ test('only admins can open the approved queue and hand submissions off to Add Mo
 
 test('video submission is saved before Telegram, and duplicates do not send alerts', async () => {
 	const events: string[] = [];
-	const writes: Array<{ title: string; source: string | null }> = [];
+	const writes: Array<{ title: string; source: string | null; source_key: string | null }> = [];
 	const alert = `New Jumpflix video submission\n${origin}/submissions#submission-${member.id}`;
-	let duplicate = false;
+	const id = 'L9oeU6FDYUE';
+	const queued = new Set<string>();
+	let catalogMatch = false;
 	globalThis.fetch = async (input, init) => {
 		const url = new URL(String(input));
 		if (url.hostname === 'api.telegram.org') {
@@ -253,12 +255,26 @@ test('video submission is saved before Telegram, and duplicates do not send aler
 			events.push(text);
 			return Response.json({}, { status: 503 });
 		}
+		if (url.hostname === 'www.youtube.com') {
+			assert.equal(url.pathname, '/oembed');
+			assert.equal(url.searchParams.get('url'), `https://www.youtube.com/watch?v=${id}`);
+			return Response.json({ title: 'A Parkour &amp; Film' });
+		}
+		if (['/rest/v1/media_items', '/rest/v1/series_episodes'].includes(url.pathname)) {
+			assert.equal(url.searchParams.get('video_id'), `eq.${id}`);
+			return Response.json(
+				catalogMatch && url.pathname.endsWith('/series_episodes') ? [{ id: 5 }] : []
+			);
+		}
 		assert.equal(url.pathname, '/rest/v1/video_submissions');
-		writes.push(JSON.parse(String(init?.body)));
-		events.push('saved');
-		return duplicate
-			? Response.json({ code: '23505', message: 'Duplicate' }, { status: 409 })
-			: Response.json({ id: member.id }, { status: 201 });
+		const payload = JSON.parse(String(init?.body));
+		writes.push(payload);
+		events.push('insert');
+		if (payload.source_key && queued.has(payload.source_key)) {
+			return Response.json({ code: '23505', message: 'Duplicate' }, { status: 409 });
+		}
+		if (payload.source_key) queued.add(payload.source_key);
+		return Response.json({ id: member.id }, { status: 201 });
 	};
 	const url = new URL('/submissions?/submit', origin);
 	const submit = (fields: Record<string, string>) =>
@@ -276,7 +292,10 @@ test('video submission is saved before Telegram, and duplicates do not send aler
 	);
 	assert.deepEqual(events, []);
 	await assert.rejects(async () => submit({ submission: 'A new film' }), { status: 303 });
-	await assert.rejects(async () => submit({ submission: 'https://youtu.be/example' }), {
+	await assert.rejects(async () => submit({ submission: `https://youtu.be/${id}?si=tracking` }), {
+		status: 303
+	});
+	await assert.rejects(async () => submit({ submission: 'https://example.test/clip' }), {
 		status: 303
 	});
 	await assert.rejects(
@@ -284,15 +303,37 @@ test('video submission is saved before Telegram, and duplicates do not send aler
 		{ status: 303 }
 	);
 	assert.deepEqual(writes, [
-		{ title: 'A new film', source: null },
-		{ title: 'Video link submitted', source: 'https://youtu.be/example' },
-		{ title: 'Cached form', source: 'https://youtu.be/cached' }
+		{ title: 'A new film', source: null, source_key: null },
+		{
+			title: 'A Parkour & Film',
+			source: `https://youtu.be/${id}?si=tracking`,
+			source_key: `youtube:${id}`
+		},
+		{
+			title: 'Video link submitted',
+			source: 'https://example.test/clip',
+			source_key: 'https://example.test/clip'
+		},
+		{
+			title: 'Cached form',
+			source: 'https://youtu.be/cached',
+			source_key: 'https://youtu.be/cached'
+		}
 	]);
-	assert.deepEqual(events, ['saved', alert, 'saved', alert, 'saved', alert]);
-	duplicate = true;
+	assert.deepEqual(events, ['insert', alert, 'insert', alert, 'insert', alert, 'insert', alert]);
 	assert.equal(
-		((await submit({ submission: 'https://youtu.be/example' })) as { status: number }).status,
+		((await submit({ submission: `youtube.com/watch?v=${id}&t=30s` })) as { status: number })
+			.status,
 		409
 	);
-	assert.equal(events.length, 7);
+	assert.equal(writes.at(-1)?.source_key, `youtube:${id}`);
+	assert.equal(events.length, 9);
+	catalogMatch = true;
+	const existing = (await submit({ submission: `https://www.youtube.com/shorts/${id}` })) as {
+		status: number;
+		data: { submitError: string };
+	};
+	assert.equal(existing.status, 409);
+	assert.deepEqual(existing.data.submitError, 'This video is already in the Jumpflix catalog.');
+	assert.equal(events.length, 9);
 });

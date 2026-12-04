@@ -46,6 +46,8 @@
 	let generatedPosterPreviewUrl = $state('');
 	let generatedPosterSourceLabel = $state('');
 	let includeTitleInPosterPrompt = $state(false);
+	let uploadingPoster = $state(false);
+	const posterRequests = new AbortController();
 
 	// Autofill (creators / athletes)
 	let creatorsSuggestions = $state<string[]>([]);
@@ -141,17 +143,105 @@
 	let seriesGeneratedPosterPreviewUrl = $state('');
 	let seriesGeneratedPosterSourceLabel = $state('');
 	let seriesIncludeTitleInPoster = $state(false);
+	let uploadingSeriesPoster = $state(false);
 
 	onMount(() => {
-		if (!submission) return;
-		updateSlug();
-		if (detectedPlaylistId) {
-			void fetchPlaylistMetadata();
-		} else {
-			const source = parseSource(sourceUrl);
-			if (source && source.provider !== 'direct') void fetchMetadata();
+		if (submission) {
+			updateSlug();
+			if (detectedPlaylistId) {
+				void fetchPlaylistMetadata();
+			} else {
+				const source = parseSource(sourceUrl);
+				if (source && source.provider !== 'direct') void fetchMetadata();
+			}
 		}
+		return () => posterRequests.abort();
 	});
+
+	type PosterResult = { posterUrl: string; sourceWidth?: number; sourceHeight?: number };
+	type PosterResponse = {
+		id?: string;
+		state?: 'queued' | 'running' | 'ready' | 'failed';
+		result?: PosterResult;
+		message?: string;
+	};
+
+	async function requestPoster(input: Record<string, unknown>) {
+		const endpoint = '/api/admin/generate-poster';
+		const signal = posterRequests.signal;
+		const response = await fetch(endpoint, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(input),
+			signal
+		});
+		let job = (await response.json().catch(() => ({}))) as PosterResponse;
+		if (!response.ok) throw new Error(job.message || 'Could not start poster generation.');
+		const id = job.id;
+		const deadline = Date.now() + 250_000;
+		while (id && (job.state === 'queued' || job.state === 'running') && Date.now() < deadline) {
+			await new Promise((resolve) => setTimeout(resolve, 3000));
+			const status = await fetch(`${endpoint}?job=${encodeURIComponent(id)}`, { signal });
+			job = await status.json().catch(() => ({}));
+			if (!status.ok) throw new Error(job.message || 'Could not check the poster.');
+		}
+		if (job.state !== 'ready' || !job.result?.posterUrl) {
+			throw new Error(job.message || 'The poster is taking longer than expected. Reopen this submission to check it.');
+		}
+		return job.result;
+	}
+
+	function usePoster(result: PosterResult, series: boolean) {
+		const name = result.posterUrl.split('/').at(-1)?.replace(/-[0-9a-f]{20}(?=\.webp$)/, '') ?? '';
+		const source = result.sourceWidth && result.sourceHeight
+			? `${result.sourceWidth}×${result.sourceHeight} thumbnail used`
+			: '';
+		if (series) {
+			seriesPosterUrl = result.posterUrl;
+			seriesPosterFilename = name;
+			seriesGeneratedPosterPreviewUrl = result.posterUrl;
+			seriesGeneratedPosterSourceLabel = source;
+			seriesBlurhash = '';
+		} else {
+			posterUrl = result.posterUrl;
+			posterFilename = name;
+			generatedPosterPreviewUrl = result.posterUrl;
+			generatedPosterSourceLabel = source;
+			posterTouched = true;
+			blurhash = '';
+		}
+	}
+
+	async function uploadPosterFile(event: Event, series: boolean) {
+		const field = event.currentTarget as HTMLInputElement;
+		const file = field.files?.[0];
+		field.value = '';
+		if (!file) return;
+		if (series) {
+			uploadingSeriesPoster = true;
+			seriesPosterGenerationError = '';
+		} else {
+			uploadingPoster = true;
+			posterGenerationError = '';
+		}
+		try {
+			if (file.size > 4 * 1024 * 1024) throw new Error('Choose a poster under 4 MB.');
+			const body = new FormData();
+			body.set('poster', file);
+			body.set('slug', series ? seriesSlug : slug);
+			const response = await fetch('/api/admin/upload-poster', { method: 'POST', body, signal: posterRequests.signal });
+			const result = await response.json().catch(() => ({}));
+			if (!response.ok || !result.posterUrl) throw new Error(result.message || 'Could not upload the poster.');
+			usePoster(result, series);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : 'Could not upload the poster.';
+			if (series) seriesPosterGenerationError = message;
+			else posterGenerationError = message;
+		} finally {
+			if (series) uploadingSeriesPoster = false;
+			else uploadingPoster = false;
+		}
+	}
 
 	function extractPlaylistId(url: string): string | null {
 		const trimmed = url.trim();
@@ -178,7 +268,7 @@
 				? `${slugify(seriesTitle)}-${seriesYear}`
 				: slugify(seriesTitle);
 		}
-		if (!seriesPosterFilename || seriesPosterFilename === `${seriesSlug}.webp`) {
+		if (!seriesGeneratedPosterPreviewUrl && (!seriesPosterFilename || seriesPosterFilename === `${seriesSlug}.webp`)) {
 			seriesPosterFilename = seriesSlug ? `${seriesSlug}.webp` : '';
 			seriesPosterUrl = seriesSlug ? `/images/posters/${seriesSlug}.webp` : '';
 		}
@@ -280,10 +370,15 @@
 			seriesCreators = data.channelName || '';
 			if (!seriesSlugTouched) {
 				seriesSlug = seriesYear ? `${slugify(seriesTitle)}-${seriesYear}` : slugify(seriesTitle);
-				seriesPosterFilename = seriesSlug ? `${seriesSlug}.webp` : '';
-				seriesPosterUrl = seriesSlug ? `/images/posters/${seriesSlug}.webp` : '';
+				if (!seriesGeneratedPosterPreviewUrl) {
+					seriesPosterFilename = seriesSlug ? `${seriesSlug}.webp` : '';
+					seriesPosterUrl = seriesSlug ? `/images/posters/${seriesSlug}.webp` : '';
+				}
 			}
 			playlistFetched = true;
+			if (submission && previewItems[0] && seriesSlug && !seriesGeneratedPosterPreviewUrl) {
+				void generateSeriesPoster(submission.id);
+			}
 		} catch (err: unknown) {
 			playlistError = err instanceof Error ? err.message : 'Failed to fetch playlist metadata';
 			fetchingPlaylist = false;
@@ -336,7 +431,8 @@
 		}
 	}
 
-	async function generateSeriesPoster() {
+	async function generateSeriesPoster(submissionId?: string) {
+		if (generatingSeriesPoster || uploadingSeriesPoster) return;
 		const firstVideoId = previewItems[0]?.id ?? '';
 		const firstThumb = previewItems[0]?.thumbnail ?? '';
 		if (!firstVideoId && !firstThumb) {
@@ -356,42 +452,15 @@
 			const requestBody: Record<string, unknown> = {
 				slug: filenameNoExtension,
 				title: seriesTitle.trim(),
-				includeTitle: seriesIncludeTitleInPoster
+				includeTitle: seriesIncludeTitleInPoster,
+				submissionId
 			};
 			if (firstVideoId) {
 				requestBody.videoId = firstVideoId;
 			} else {
 				requestBody.thumbnailUrl = firstThumb;
 			}
-			const res = await fetch('/api/admin/generate-poster', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(requestBody)
-			});
-			if (!res.ok) {
-				const body: unknown = await res.json().catch(() => ({}));
-				const msg =
-					body !== null && typeof body === 'object' && 'message' in body
-						? String((body as { message: unknown }).message)
-						: '';
-				throw new Error(msg || `HTTP ${res.status}`);
-			}
-			const data = (await res.json()) as {
-				posterUrl?: string;
-				previewUrl?: string;
-				sourceThumbnailUrl?: string;
-				sourceWidth?: number;
-				sourceHeight?: number;
-			};
-			seriesPosterUrl = data.posterUrl || seriesPosterUrl;
-			if (data.posterUrl) {
-				const match = data.posterUrl.match(/\/([^/]+)$/);
-				if (match?.[1]) seriesPosterFilename = match[1];
-			}
-			seriesGeneratedPosterPreviewUrl = data.previewUrl || '';
-			if (data.sourceThumbnailUrl && data.sourceWidth && data.sourceHeight) {
-				seriesGeneratedPosterSourceLabel = `${data.sourceWidth}×${data.sourceHeight} thumbnail used`;
-			}
+			usePoster(await requestPoster(requestBody), true);
 		} catch (err: unknown) {
 			seriesPosterGenerationError =
 				err instanceof Error ? err.message : 'Failed to generate poster from thumbnail.';
@@ -721,7 +790,8 @@
 		return null;
 	}
 
-	async function generatePosterFromThumbnail() {
+	async function generatePosterFromThumbnail(submissionId?: string) {
+		if (generatingPoster || uploadingPoster) return;
 		const hasYouTube = isYouTubeVideoId(videoId);
 		const hasVimeo = vimeoId.trim().length > 0;
 		const hasManualThumbnail = isUsableImageSource(thumbnailUrl);
@@ -748,7 +818,8 @@
 			const requestBody: Record<string, unknown> = {
 				slug: filenameNoExtension,
 				title: title.trim(),
-				includeTitle: includeTitleInPosterPrompt
+				includeTitle: includeTitleInPosterPrompt,
+				submissionId
 			};
 
 			if (hasYouTube) {
@@ -765,37 +836,7 @@
 				requestBody.thumbnailUrl = sourceThumb;
 			}
 
-			const res = await fetch('/api/admin/generate-poster', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(requestBody)
-			});
-
-			if (!res.ok) {
-				const body: unknown = await res.json().catch(() => ({}));
-				const msg =
-					body !== null && typeof body === 'object' && 'message' in body
-						? String((body as { message: unknown }).message)
-						: '';
-				throw new Error(msg || `HTTP ${res.status}`);
-			}
-
-			const data = (await res.json()) as {
-				posterUrl?: string;
-				previewUrl?: string;
-				sourceThumbnailUrl?: string;
-				sourceWidth?: number;
-				sourceHeight?: number;
-			};
-
-			posterUrl = data.posterUrl || posterUrl;				if (data.posterUrl) {
-					const match = data.posterUrl.match(/\/([^\/]+)$/);
-					if (match?.[1]) posterFilename = match[1];
-				}			posterTouched = true;
-			generatedPosterPreviewUrl = data.previewUrl || '';
-			if (data.sourceThumbnailUrl && data.sourceWidth && data.sourceHeight) {
-				generatedPosterSourceLabel = `${data.sourceWidth}×${data.sourceHeight} thumbnail used`;
-			}
+			usePoster(await requestPoster(requestBody), false);
 		} catch (err: unknown) {
 			posterGenerationError =
 				err instanceof Error ? err.message : 'Failed to generate poster from thumbnail.';
@@ -896,6 +937,9 @@
 			}
 			updatePosterUrlFromSlug();
 			metaFetched = true;
+			if (submission && slug && !posterTouched && (isYouTubeVideoId(videoId) || (vimeoId && thumbnailUrl))) {
+				void generatePosterFromThumbnail(submission.id);
+			}
 		} catch (err: unknown) {
 			metaError = err instanceof Error ? err.message : 'Failed to fetch metadata';
 		} finally {
@@ -1222,6 +1266,7 @@
 								bind:value={seriesSlug}
 								oninput={() => {
 									seriesSlugTouched = true;
+									if (seriesGeneratedPosterPreviewUrl) return;
 									seriesPosterFilename = seriesSlug ? `${seriesSlug}.webp` : '';
 									seriesPosterUrl = seriesSlug ? `/images/posters/${seriesSlug}.webp` : '';
 								}}
@@ -1382,12 +1427,16 @@
 					<div class="flex flex-wrap items-center gap-2">
 						<button
 							type="button"
-							onclick={generateSeriesPoster}
-							disabled={generatingSeriesPoster || !previewItems[0]?.id || (!seriesSlug.trim() && !seriesPosterFilename.trim())}
+							onclick={() => generateSeriesPoster()}
+							disabled={generatingSeriesPoster || uploadingSeriesPoster || !previewItems[0] || (!seriesSlug.trim() && !seriesPosterFilename.trim())}
 							class="inline-flex items-center justify-center rounded-xl bg-[#e50914] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#ff1a27] disabled:cursor-not-allowed disabled:opacity-40"
 						>
 							{generatingSeriesPoster ? 'Generating Poster…' : 'Generate Poster From Thumbnail'}
 						</button>
+						<label class="cursor-pointer rounded-xl border border-white/20 px-4 py-2 text-xs font-medium text-white focus-within:ring-2 focus-within:ring-white/60 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40">
+							{uploadingSeriesPoster ? 'Uploading Poster…' : 'Upload Poster'}
+							<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" disabled={generatingSeriesPoster || uploadingSeriesPoster || !seriesSlug} onchange={(event) => uploadPosterFile(event, true)} />
+						</label>
 						{#if seriesGeneratedPosterSourceLabel}
 							<span class="text-xs text-white/55">{seriesGeneratedPosterSourceLabel}</span>
 						{/if}
@@ -1397,10 +1446,10 @@
 					{/if}
 					{#if seriesGeneratedPosterPreviewUrl}
 						<div class="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
-							<p class="text-xs text-white/60">Generated poster preview</p>
+							<p class="text-xs text-white/60">Poster preview</p>
 							<img
 								src={seriesGeneratedPosterPreviewUrl}
-								alt="Generated poster preview"
+								alt="Poster preview"
 								class="aspect-[2/3] w-full max-w-xs rounded-lg border border-white/10 object-cover"
 							/>
 						</div>
@@ -1478,7 +1527,7 @@
 				{/if}
 				<button
 					type="submit"
-					disabled={normalizingPlaylist}
+					disabled={normalizingPlaylist || generatingSeriesPoster || uploadingSeriesPoster}
 					class="inline-flex items-center justify-center rounded-full bg-[#e50914] px-8 py-3 text-sm font-medium text-white transition hover:bg-[#ff1a27] focus-visible:ring-2 focus-visible:ring-[#e50914] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 				>
 					Create Series & Sync Episodes
@@ -1730,12 +1779,16 @@
 				<div class="flex flex-wrap items-center gap-2">
 					<button
 						type="button"
-						onclick={generatePosterFromThumbnail}
-					disabled={generatingPoster || (!isYouTubeVideoId(videoId) && !vimeoId.trim() && !isUsableImageSource(thumbnailUrl)) || (!slug.trim() && !posterFilename.trim())}
+						onclick={() => generatePosterFromThumbnail()}
+						disabled={generatingPoster || uploadingPoster || (!isYouTubeVideoId(videoId) && !vimeoId.trim() && !isUsableImageSource(thumbnailUrl)) || (!slug.trim() && !posterFilename.trim())}
 						class="inline-flex items-center justify-center rounded-xl bg-[#e50914] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#ff1a27] disabled:cursor-not-allowed disabled:opacity-40"
 					>
 						{generatingPoster ? 'Generating Poster…' : 'Generate Poster From Thumbnail'}
 					</button>
+					<label class="cursor-pointer rounded-xl border border-white/20 px-4 py-2 text-xs font-medium text-white focus-within:ring-2 focus-within:ring-white/60 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40">
+						{uploadingPoster ? 'Uploading Poster…' : 'Upload Poster'}
+						<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" disabled={generatingPoster || uploadingPoster || !slug} onchange={(event) => uploadPosterFile(event, false)} />
+					</label>
 					{#if generatedPosterSourceLabel}
 						<span class="text-xs text-white/55">{generatedPosterSourceLabel}</span>
 					{/if}
@@ -1745,10 +1798,10 @@
 				{/if}
 				{#if generatedPosterPreviewUrl}
 					<div class="space-y-2 rounded-xl border border-white/10 bg-white/5 p-3">
-						<p class="text-xs text-white/60">Generated poster preview</p>
+						<p class="text-xs text-white/60">Poster preview</p>
 						<img
 							src={generatedPosterPreviewUrl}
-							alt="Generated poster preview"
+							alt="Poster preview"
 							class="aspect-[2/3] w-full max-w-xs rounded-lg border border-white/10 object-cover"
 						/>
 					</div>
@@ -1890,7 +1943,7 @@
 		<div class="flex justify-end pt-2">
 			<button
 				type="submit"
-				disabled={fetchingMeta}
+				disabled={fetchingMeta || generatingPoster || uploadingPoster}
 				class="inline-flex items-center justify-center rounded-full bg-[#e50914] px-8 py-3 text-sm font-medium text-white transition hover:bg-[#ff1a27] focus-visible:ring-2 focus-visible:ring-[#e50914] focus-visible:outline-none disabled:opacity-50"
 			>
 				Save Film

@@ -1,2 +1,3 @@
+/images/posters/*  https://jumpflix-posters.b-cdn.net/images/posters/:splat  302!
 /playlist/*  /series/:splat  301
 /playlist    /series         301

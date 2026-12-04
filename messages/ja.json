@@ -83,6 +83,7 @@
 	"tv_youtubeGateCopyOpen": "現在、この動画は埋め込みプレーヤーでは再生できません。視聴を続けるにはYouTubeで開いてください。",
 	"tv_openOnYouTube": "YouTubeで開く",
 	"tv_sort_random": "並び替え：デフォルト",
+	"tv_sort_communityPicks": "並び替え：コミュニティのおすすめ",
 	"tv_sort_titleAsc": "タイトル A–Z",
 	"tv_sort_yearDesc": "年（新しい順）",
 	"tv_sort_yearAsc": "年（古い順）",

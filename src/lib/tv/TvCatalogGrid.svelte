@@ -156,7 +156,9 @@
 						{onSelect}
 						{isMobile}
 						priority={priorityKeys.has(keyFor(item))}
-						showRatingBadge={sortBy === 'rating-desc' || sortBy === 'rating-asc'}
+						showRatingBadge={sortBy === 'community-picks' ||
+							sortBy === 'rating-desc' ||
+							sortBy === 'rating-asc'}
 					/>
 				</div>
 			{/each}

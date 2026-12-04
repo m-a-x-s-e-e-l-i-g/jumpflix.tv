@@ -34,6 +34,7 @@
 	const selectClass = 'tv-search-select';
 	const sortOptions: Array<{ value: SortBy; label: () => string }> = [
 		{ value: 'default', label: () => m.tv_sort_random() },
+		{ value: 'community-picks', label: () => m.tv_sort_communityPicks() },
 		{ value: 'added-desc', label: () => m.tv_sort_addedDesc() },
 		{ value: 'title-asc', label: () => m.tv_sort_titleAsc() },
 		{ value: 'year-desc', label: () => m.tv_sort_yearDesc() },

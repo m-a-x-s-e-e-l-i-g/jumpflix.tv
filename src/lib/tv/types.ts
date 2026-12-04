@@ -59,6 +59,7 @@ export interface BaseContent {
 	externalUrl?: string;
 	averageRating?: number;
 	ratingCount?: number;
+	communityRank?: number;
 	explicit?: boolean;
 	facets?: Facets;
 	createdAt?: string;
@@ -131,6 +132,7 @@ export interface Season {
 
 export type SortBy =
 	| 'default'
+	| 'community-picks'
 	| 'added-desc'
 	| 'title-asc'
 	| 'year-desc'

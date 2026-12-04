@@ -4,8 +4,8 @@ import { serializeJsonLd, verifiedDate } from '../../src/lib/seo';
 import { findEpisode } from '../../src/lib/tv/episode-selection';
 import { buildSitemap } from '../../src/lib/server/sitemap';
 import { FEEDS } from '../../src/lib/tv/feeds';
-import { matchesFeed } from '../../src/lib/tv/utils';
-import type { Movie, Series } from '../../src/lib/tv/types';
+import { filterAndSortContent, matchesFeed } from '../../src/lib/tv/utils';
+import { DEFAULT_TV_STATE, type Movie, type Series } from '../../src/lib/tv/types';
 import { buildContentSchema, isoDuration } from '../../src/lib/tv/structured-data';
 
 const series: Series = {
@@ -24,6 +24,40 @@ const series: Series = {
 		{ seasonNumber: 2, episodes: [{ id: 'another', title: 'Season two', position: 1 }] }
 	]
 };
+
+test('Community Picks uses catalog rank ahead of poster and progress while respecting the watched option', () => {
+	const onePerfectVote: Movie = {
+		id: 2,
+		type: 'movie',
+		slug: 'one-perfect-vote',
+		title: 'One perfect vote',
+		thumbnail: '/poster.webp',
+		averageRating: 10,
+		ratingCount: 1,
+		communityRank: 2
+	};
+	const provenFavourite: Movie = {
+		id: 3,
+		type: 'movie',
+		slug: 'proven-favourite',
+		title: 'Proven favourite',
+		averageRating: 9.3,
+		ratingCount: 12,
+		communityRank: 1
+	};
+	const catalog = [onePerfectVote, series, provenFavourite];
+	const state = {
+		...DEFAULT_TV_STATE,
+		sortBy: 'community-picks' as const,
+		inProgressBaseIds: new Set(['movie:2']),
+		watchedBaseIds: new Set(['movie:3'])
+	};
+	assert.deepEqual(filterAndSortContent(catalog, new Map(), state).map(({ id }) => id), [3, 2, 1]);
+	assert.deepEqual(
+		filterAndSortContent(catalog, new Map(), { ...state, showWatched: false }).map(({ id }) => id),
+		[2, 1, 3]
+	);
+});
 
 test('episode lookup validates actual records, not array indices or rounded numbers', () => {
 	assert.equal(findEpisode(series, '1', '3')?.episode.title, 'Third');

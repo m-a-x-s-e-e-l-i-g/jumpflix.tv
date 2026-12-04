@@ -356,12 +356,12 @@ export function filterAndSortContent(
 	const isWatched = (item: ContentItem) => Boolean(watchedSet && watchedSet.has(keyFor(item)));
 	const isInProgress = (item: ContentItem) =>
 		Boolean(inProgressSet && inProgressSet.has(keyFor(item)));
+	const compareWatched = (a: ContentItem, b: ContentItem) =>
+		shouldPushWatchedToEnd ? Number(isWatched(a)) - Number(isWatched(b)) : 0;
 	const compareWithPriorities =
 		(compareFn: (a: ContentItem, b: ContentItem) => number) => (a: ContentItem, b: ContentItem) => {
-			if (shouldPushWatchedToEnd) {
-				const watchedDiff = Number(isWatched(a)) - Number(isWatched(b));
-				if (watchedDiff !== 0) return watchedDiff;
-			}
+			const watchedDiff = compareWatched(a, b);
+			if (watchedDiff !== 0) return watchedDiff;
 			const progressDiff = Number(isInProgress(b)) - Number(isInProgress(a));
 			if (progressDiff !== 0) return progressDiff;
 			const posterDiff = Number(hasPoster(b)) - Number(hasPoster(a));
@@ -369,6 +369,15 @@ export function filterAndSortContent(
 			return compareFn(a, b);
 		};
 	switch (state.sortBy) {
+		case 'community-picks':
+			sorted.sort(
+				(a, b) =>
+					compareWatched(a, b) ||
+					(a.communityRank ?? Number.MAX_SAFE_INTEGER) -
+						(b.communityRank ?? Number.MAX_SAFE_INTEGER) ||
+					(rankMap.get(keyFor(a)) ?? 0) - (rankMap.get(keyFor(b)) ?? 0)
+			);
+			break;
 		case 'added-desc':
 			sorted.sort(compareWithPriorities((a, b) => parseAddedAt(b) - parseAddedAt(a)));
 			break;

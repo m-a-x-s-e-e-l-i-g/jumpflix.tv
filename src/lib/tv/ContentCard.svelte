@@ -2,8 +2,7 @@
 	import type { ContentItem } from './types';
 	import { getUrlForItem } from './slug';
 	import { isImage } from './utils';
-	import { Image } from '@unpic/svelte';
-	import { dev } from '$app/env';
+	import CatalogImage from './CatalogImage.svelte';
 	import { familySafeOnly, loadedThumbnails, markThumbnailLoaded } from '$lib/tv/store';
 	import {
 		getWatchProgress,
@@ -200,7 +199,7 @@
 
 		{#if isImage(item.thumbnail) && !error}
 			<!-- Poster image overlays the placeholder; no special loading handling -->
-			<Image
+			<CatalogImage
 				src={item.thumbnail}
 				alt={item.title + altSuffix}
 				loading={priority ? 'eager' : 'lazy'}
@@ -209,8 +208,6 @@
 				width={230}
 				height={345}
 				class={`${baseImageClass} ${imageOpacityClass}`}
-				cdn={dev ? undefined : 'netlify'}
-				layout="constrained"
 				onload={handleLoaded}
 				onerror={() => {
 					error = true;

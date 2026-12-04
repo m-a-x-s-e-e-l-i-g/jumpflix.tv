@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { browser } from '$app/env';
-	import { dev } from '$app/env';
-	import { Image } from '@unpic/svelte';
+	import CatalogImage from './CatalogImage.svelte';
 	import * as m from '$lib/paraglide/messages';
 	import { familySafeOnly } from '$lib/tv/store';
 	import type { ContentItem, Movie, Series } from '$lib/tv/types';
@@ -225,15 +224,13 @@
 							</span>
 						{/if}
 						{#if isImage(item.thumbnail)}
-							<Image
+							<CatalogImage
 								src={item.thumbnail}
 								alt={item.title}
 								loading="lazy"
 								decoding="async"
 								width={120}
 								height={180}
-								cdn={dev ? undefined : 'netlify'}
-								layout="constrained"
 							/>
 						{:else}
 							<div class="catalog-thumb-fallback">{item.title}</div>

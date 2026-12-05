@@ -15,17 +15,18 @@
 </script>
 
 <div class="stage" class:paused>
-	<a
-		href={localizeHref('/')}
-		aria-label="JUMPFLIX"
-		data-sveltekit-reload
-		class:ready
-		onanimationiteration={(event) => {
-			if (event.target === event.currentTarget) index = (index + 1) % activities.length;
-		}}
-	>
-		<span class="actor" data-action={activities[index]} aria-hidden="true">
-			<span class="cel"></span>
+	<a href={localizeHref('/')} aria-label="JUMPFLIX" data-sveltekit-reload>
+		<span
+			class="idle"
+			class:ready
+			aria-hidden="true"
+			onanimationiteration={(event) => {
+				if (event.target === event.currentTarget) index = (index + 1) % activities.length;
+			}}
+		>
+			<span class="actor" data-action={activities[index]}>
+				<span class="cel"></span>
+			</span>
 		</span>
 	</a>
 	{#if ready}
@@ -47,6 +48,7 @@
 		position: relative;
 	}
 	a,
+	.idle,
 	.actor,
 	.cel {
 		display: block;
@@ -79,7 +81,7 @@
 		button {
 			display: grid;
 		}
-		a.ready {
+		.idle.ready {
 			transform-origin: center bottom;
 			animation: idle-sway 10s ease-in-out infinite;
 		}
@@ -101,7 +103,7 @@
 		[data-action='flip'] .cel {
 			animation: flip-poses 2.4s step-end;
 		}
-		.paused a.ready,
+		.paused .idle.ready,
 		.paused .actor,
 		.paused .actor .cel {
 			animation-play-state: paused;

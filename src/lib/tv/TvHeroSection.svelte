@@ -1,12 +1,11 @@
 <script lang="ts">
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import { Image } from '@unpic/svelte';
-	import { dev } from '$app/env';
 	import * as m from '$lib/paraglide/messages';
 	import type { FeedDefinition } from './feeds';
 
 	export let logoTilt = 0;
 	export let collection: FeedDefinition | null = null;
+	let mascotGreeting = 0;
 
 	function handleStartWatching(event: MouseEvent) {
 		event.preventDefault();
@@ -26,18 +25,14 @@
 					aria-label="Go to homepage"
 					data-sveltekit-reload
 					class="hero-logo-link"
+					on:mouseenter={() => mascotGreeting++}
+					on:focus={() => mascotGreeting++}
 				>
-					<Image
-						src="/images/jumpflix.webp"
-						alt="JUMPFLIX parkour tv"
-						width={93}
-						height={118}
-						class="hero-logo"
-						cdn={dev ? undefined : 'netlify'}
-						loading="eager"
-						fetchpriority="high"
-						decoding="async"
-					/>
+					{#key mascotGreeting}
+						<span class="mascot-jump" aria-hidden="true">
+							<img src="/images/jumpflix-jump.webp" alt="" width="112" height="112" />
+						</span>
+					{/key}
 				</a>
 				<svelte:element this={collection ? 'div' : 'h1'} class="hero-logo-text">
 					<span style={`--logo-scroll-tilt: ${logoTilt.toFixed(3)}deg;`}>JUMPFLIX</span>
@@ -215,23 +210,40 @@
 	}
 	.hero-logo-link {
 		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		transition:
-			transform 200ms ease,
-			filter 200ms ease;
-	}
-	.hero-logo-link:hover {
-		transform: translateY(-1px);
-		filter: drop-shadow(0 25px 60px rgba(229, 9, 20, 0.45));
 	}
 	.hero-logo-link:focus-visible {
 		outline: 2px solid rgba(255, 255, 255, 0.85);
 		outline-offset: 6px;
 	}
-	:global(.hero-logo) {
-		height: 110px;
-		width: auto;
-		filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.45));
+	.mascot-jump img {
+		display: block;
+		width: 112px;
+		height: 112px;
+		object-fit: cover;
+		object-position: 0% center;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.mascot-jump {
+			animation: jump-arc 1.3s ease-in-out;
+		}
+		.mascot-jump img {
+			animation: jump-poses 1.3s step-end;
+		}
+	}
+
+	/* Six equally spaced cels: stand, crouch, push off, tuck, land, blink. */
+	@keyframes jump-poses {
+		0%, 100% { object-position: 0% center; }
+		24% { object-position: 20% center; }
+		42% { object-position: 40% center; }
+		52% { object-position: 60% center; }
+		70% { object-position: 80% center; }
+		85% { object-position: 100% center; }
+		94% { object-position: 0% center; }
+	}
+	@keyframes jump-arc {
+		0%, 42%, 70%, 100% { transform: translateY(0); }
+		55% { transform: translateY(-12px); }
 	}
 </style>

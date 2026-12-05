@@ -364,9 +364,6 @@
 			seriesCreators = data.channelName || '';
 			updateSeriesSlug();
 			playlistFetched = true;
-			if (submission && previewItems[0] && seriesSlug && !seriesPosterUrl) {
-				void generateSeriesPoster(submission.id);
-			}
 		} catch (err: unknown) {
 			playlistError = err instanceof Error ? err.message : 'Failed to fetch playlist metadata';
 			fetchingPlaylist = false;
@@ -419,7 +416,7 @@
 		}
 	}
 
-	async function generateSeriesPoster(submissionId?: string) {
+	async function generateSeriesPoster() {
 		if (generatingSeriesPoster || uploadingSeriesPoster) return;
 		const firstVideoId = previewItems[0]?.id ?? '';
 		const firstThumb = previewItems[0]?.thumbnail ?? '';
@@ -440,8 +437,7 @@
 			const requestBody: Record<string, unknown> = {
 				slug: filenameNoExtension,
 				title: seriesTitle.trim(),
-				includeTitle: seriesIncludeTitleInPoster,
-				submissionId
+				includeTitle: seriesIncludeTitleInPoster
 			};
 			if (firstVideoId) {
 				requestBody.videoId = firstVideoId;
@@ -772,7 +768,7 @@
 		return null;
 	}
 
-	async function generatePosterFromThumbnail(submissionId?: string) {
+	async function generatePosterFromThumbnail() {
 		if (generatingPoster || uploadingPoster) return;
 		const hasYouTube = isYouTubeVideoId(videoId);
 		const hasVimeo = vimeoId.trim().length > 0;
@@ -800,8 +796,7 @@
 			const requestBody: Record<string, unknown> = {
 				slug: filenameNoExtension,
 				title: title.trim(),
-				includeTitle: includeTitleInPosterPrompt,
-				submissionId
+				includeTitle: includeTitleInPosterPrompt
 			};
 
 			if (hasYouTube) {
@@ -927,9 +922,6 @@
 			updatePosterFilename();
 			metaFetched = true;
 			metaPartial = data.partial === true;
-			if (submission && slug && !posterUrl && (isYouTubeVideoId(videoId) || (vimeoId && thumbnailUrl))) {
-				void generatePosterFromThumbnail(submission.id);
-			}
 		} catch (err: unknown) {
 			metaError = err instanceof Error ? err.message : 'Failed to fetch metadata';
 		} finally {
@@ -1372,7 +1364,7 @@
 								class="mb-3 aspect-video w-full max-w-md rounded-lg border border-white/10 object-cover"
 							/>
 						{/if}
-						<p class="text-xs text-white/50">Poster will be generated from the first episode's thumbnail.</p>
+						<p class="text-xs text-white/50">Use the first episode's thumbnail to generate a poster.</p>
 					</div>
 
 					<label class="block space-y-1.5">

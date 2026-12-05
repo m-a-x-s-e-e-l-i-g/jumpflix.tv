@@ -6,16 +6,12 @@
 	import * as m from '$lib/paraglide/messages';
 
 	const activities = ['snack', 'look', 'run', 'flip'] as const;
-	let index = $state(0);
+	let index = $state(-1);
 	let paused = $state(false);
 	let ready = $state(false);
 	onMount(() => {
 		ready = true;
 	});
-
-	function greet() {
-		if (!paused) index = activities.indexOf('flip');
-	}
 </script>
 
 <div class="stage" class:paused>
@@ -23,18 +19,13 @@
 		href={localizeHref('/')}
 		aria-label="JUMPFLIX"
 		data-sveltekit-reload
-		onpointerenter={(event) => {
-			if (event.pointerType === 'mouse') greet();
+		class:ready
+		onanimationiteration={(event) => {
+			if (event.target === event.currentTarget) index = (index + 1) % activities.length;
 		}}
-		onfocus={greet}
 	>
-		<span class="actor" data-action={ready ? activities[index] : undefined} aria-hidden="true">
-			<span
-				class="cel"
-				onanimationend={() => {
-					index = (index + 1) % activities.length;
-				}}
-			></span>
+		<span class="actor" data-action={activities[index]} aria-hidden="true">
+			<span class="cel"></span>
 		</span>
 	</a>
 	{#if ready}
@@ -88,6 +79,10 @@
 		button {
 			display: grid;
 		}
+		a.ready {
+			transform-origin: center bottom;
+			animation: idle-sway 10s ease-in-out infinite;
+		}
 		[data-action='snack'] .cel {
 			animation: snack 3.8s step-end;
 		}
@@ -106,9 +101,23 @@
 		[data-action='flip'] .cel {
 			animation: flip-poses 2.4s step-end;
 		}
+		.paused a.ready,
 		.paused .actor,
 		.paused .actor .cel {
 			animation-play-state: paused;
+		}
+	}
+
+	@keyframes idle-sway {
+		0%,
+		100% {
+			transform: none;
+		}
+		30% {
+			transform: translateX(-3px) rotate(-1.5deg);
+		}
+		70% {
+			transform: translateX(3px) rotate(1.5deg);
 		}
 	}
 

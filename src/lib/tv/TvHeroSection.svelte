@@ -1,7 +1,6 @@
 <script lang="ts">
+	import JumpflixMascot from './JumpflixMascot.svelte';
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import { Image } from '@unpic/svelte';
-	import { dev } from '$app/env';
 	import * as m from '$lib/paraglide/messages';
 	import type { FeedDefinition } from './feeds';
 
@@ -21,24 +20,7 @@
 	<div class="hero-grid">
 		<div class="hero-main">
 			<div class="hero-logo-stack">
-				<a
-					href={localizeHref('/')}
-					aria-label="Go to homepage"
-					data-sveltekit-reload
-					class="hero-logo-link"
-				>
-					<Image
-						src="/images/jumpflix.webp"
-						alt="JUMPFLIX parkour tv"
-						width={93}
-						height={118}
-						class="hero-logo"
-						cdn={dev ? undefined : 'netlify'}
-						loading="eager"
-						fetchpriority="high"
-						decoding="async"
-					/>
-				</a>
+				<JumpflixMascot />
 				<svelte:element this={collection ? 'div' : 'h1'} class="hero-logo-text">
 					<span style={`--logo-scroll-tilt: ${logoTilt.toFixed(3)}deg;`}>JUMPFLIX</span>
 				</svelte:element>
@@ -212,26 +194,5 @@
 			flex-direction: column;
 			align-items: center;
 		}
-	}
-	.hero-logo-link {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		transition:
-			transform 200ms ease,
-			filter 200ms ease;
-	}
-	.hero-logo-link:hover {
-		transform: translateY(-1px);
-		filter: drop-shadow(0 25px 60px rgba(229, 9, 20, 0.45));
-	}
-	.hero-logo-link:focus-visible {
-		outline: 2px solid rgba(255, 255, 255, 0.85);
-		outline-offset: 6px;
-	}
-	:global(.hero-logo) {
-		height: 110px;
-		width: auto;
-		filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.45));
 	}
 </style>

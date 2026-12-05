@@ -1,52 +1,33 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Pause from 'lucide-svelte/icons/pause';
-	import Play from 'lucide-svelte/icons/play';
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import * as m from '$lib/paraglide/messages';
 
 	const activities = ['snack', 'look', 'run', 'flip'] as const;
-	let index = $state(-1);
-	let paused = $state(false);
+	let activity = $state<(typeof activities)[number]>();
 	let ready = $state(false);
 	onMount(() => {
 		ready = true;
 	});
 </script>
 
-<div class="stage" class:paused>
-	<a href={localizeHref('/')} aria-label="JUMPFLIX" data-sveltekit-reload>
-		<span
-			class="idle"
-			class:ready
-			aria-hidden="true"
-			onanimationiteration={(event) => {
-				if (event.target === event.currentTarget) index = (index + 1) % activities.length;
-			}}
-		>
-			<span class="actor" data-action={activities[index]}>
-				<span class="cel"></span>
-			</span>
+<a href={localizeHref('/')} aria-label="JUMPFLIX" data-sveltekit-reload>
+	<span
+		class="idle"
+		class:ready
+		aria-hidden="true"
+		onanimationiteration={(event) => {
+			if (event.target !== event.currentTarget) return;
+			const choices = activities.filter((move) => move !== activity);
+			activity = choices[Math.floor(Math.random() * choices.length)];
+		}}
+	>
+		<span class="actor" data-action={activity}>
+			<span class="cel"></span>
 		</span>
-	</a>
-	{#if ready}
-		<button
-			type="button"
-			aria-label={paused ? m.tv_resumeMascot() : m.tv_pauseMascot()}
-			title={paused ? m.tv_resumeMascot() : m.tv_pauseMascot()}
-			onclick={() => {
-				paused = !paused;
-			}}
-		>
-			{#if paused}<Play size={14} />{:else}<Pause size={14} />{/if}
-		</button>
-	{/if}
-</div>
+	</span>
+</a>
 
 <style>
-	.stage {
-		position: relative;
-	}
 	a,
 	.idle,
 	.actor,
@@ -58,29 +39,12 @@
 	.cel {
 		background: url('/images/jumpflix-mascot.webp') 0 0 / 600% 300% no-repeat;
 	}
-	button {
-		display: none;
-		position: absolute;
-		right: -30px;
-		bottom: 0;
-		width: 28px;
-		height: 28px;
-		place-items: center;
-		border-radius: 50%;
-		color: var(--muted-foreground);
-		background: var(--background);
-		cursor: pointer;
-	}
-	a:focus-visible,
-	button:focus-visible {
+	a:focus-visible {
 		outline: 2px solid currentColor;
 		outline-offset: 3px;
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
-		button {
-			display: grid;
-		}
 		.idle.ready {
 			transform-origin: center bottom;
 			animation: idle-sway 10s ease-in-out infinite;
@@ -102,11 +66,6 @@
 		}
 		[data-action='flip'] .cel {
 			animation: flip-poses 2.4s step-end;
-		}
-		.paused .idle.ready,
-		.paused .actor,
-		.paused .actor .cel {
-			animation-play-state: paused;
 		}
 	}
 

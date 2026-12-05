@@ -1,7 +1,5 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"tv_pauseMascot": "マスコットの動きを一時停止",
-	"tv_resumeMascot": "マスコットの動きを再開",
 	"tv_description": "JUMPFLIXでパルクールとフリーランニングの映像作品を発見。映画、ドキュメンタリー、シリーズ、名作映像を、制作者のクレジットや視聴リンクとともに紹介します。",
 	"tv_heroHeading": "文化のために厳選されたパルクールシネマ。",
 	"tv_heroTagline": "パルクールとフリーランニングの映像作品を集めたライブラリー。世界中のクルーによる映画、ドキュメンタリー、シリーズ、名作映像を紹介します。",

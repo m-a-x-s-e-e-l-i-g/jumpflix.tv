@@ -1,5 +1,7 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"tv_pauseMascot": "Pause mascot animation",
+	"tv_resumeMascot": "Resume mascot animation",
 	"tv_description": "Discover parkour and freerunning cinema on JUMPFLIX: curated films, documentaries, series and classic edits, with creator credits and viewing links.",
 	"tv_heroHeading": "Parkour cinema, curated for the culture.",
 	"tv_heroTagline": "Your curated resource for parkour and freerunning cinema: films, documentaries, series and classic edits from crews worldwide.",

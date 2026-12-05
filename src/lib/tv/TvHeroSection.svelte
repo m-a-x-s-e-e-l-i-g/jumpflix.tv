@@ -1,11 +1,11 @@
 <script lang="ts">
+	import JumpflixMascot from './JumpflixMascot.svelte';
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import * as m from '$lib/paraglide/messages';
 	import type { FeedDefinition } from './feeds';
 
 	export let logoTilt = 0;
 	export let collection: FeedDefinition | null = null;
-	let mascotGreeting = 0;
 
 	function handleStartWatching(event: MouseEvent) {
 		event.preventDefault();
@@ -20,20 +20,7 @@
 	<div class="hero-grid">
 		<div class="hero-main">
 			<div class="hero-logo-stack">
-				<a
-					href={localizeHref('/')}
-					aria-label="Go to homepage"
-					data-sveltekit-reload
-					class="hero-logo-link"
-					on:mouseenter={() => mascotGreeting++}
-					on:focus={() => mascotGreeting++}
-				>
-					{#key mascotGreeting}
-						<span class="mascot-jump" aria-hidden="true">
-							<img src="/images/jumpflix-jump.webp" alt="" width="112" height="112" />
-						</span>
-					{/key}
-				</a>
+				<JumpflixMascot />
 				<svelte:element this={collection ? 'div' : 'h1'} class="hero-logo-text">
 					<span style={`--logo-scroll-tilt: ${logoTilt.toFixed(3)}deg;`}>JUMPFLIX</span>
 				</svelte:element>
@@ -207,43 +194,5 @@
 			flex-direction: column;
 			align-items: center;
 		}
-	}
-	.hero-logo-link {
-		display: inline-flex;
-	}
-	.hero-logo-link:focus-visible {
-		outline: 2px solid rgba(255, 255, 255, 0.85);
-		outline-offset: 6px;
-	}
-	.mascot-jump img {
-		display: block;
-		width: 112px;
-		height: 112px;
-		object-fit: cover;
-		object-position: 0% center;
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.mascot-jump {
-			animation: jump-arc 1.3s ease-in-out;
-		}
-		.mascot-jump img {
-			animation: jump-poses 1.3s step-end;
-		}
-	}
-
-	/* Six equally spaced cels: stand, crouch, push off, tuck, land, blink. */
-	@keyframes jump-poses {
-		0%, 100% { object-position: 0% center; }
-		24% { object-position: 20% center; }
-		42% { object-position: 40% center; }
-		52% { object-position: 60% center; }
-		70% { object-position: 80% center; }
-		85% { object-position: 100% center; }
-		94% { object-position: 0% center; }
-	}
-	@keyframes jump-arc {
-		0%, 42%, 70%, 100% { transform: translateY(0); }
-		55% { transform: translateY(-12px); }
 	}
 </style>

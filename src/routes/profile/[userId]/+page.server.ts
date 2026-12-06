@@ -74,11 +74,12 @@ function episodeCard(episode: EpisodeRow) {
 }
 
 export const load: PageServerLoad = async ({ params, locals, request, url, setHeaders }) => {
-	setHeaders({ 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, follow' });
+	setHeaders({ 'cache-control': 'private, no-store' });
 	const service = createSupabaseServiceClient();
 	const profile = await resolveMemberProfile(service, params.userId);
 	if (!profile) error(404, 'Member not found');
 	const { userId, verifiedClaim, profileKey } = profile;
+	if (!verifiedClaim) setHeaders({ 'x-robots-tag': 'noindex, follow' });
 	if (request.method !== 'POST' && params.userId !== profileKey) {
 		redirect(307, localizeHref(`/profile/${profileKey}`) + url.search);
 	}
@@ -197,7 +198,11 @@ export const load: PageServerLoad = async ({ params, locals, request, url, setHe
 		profileKey,
 		isOwner,
 		details: memberDetails(member?.user_metadata),
-		displayName: memberDisplayName(member, stats.username) || 'Jumpflix member',
+		displayName:
+			memberDisplayName(
+				verifiedClaim && member ? { user_metadata: member.user_metadata } : member,
+				verifiedClaim?.person_name ?? stats.username
+			) || 'Jumpflix member',
 		stats: {
 			watched,
 			ratings,

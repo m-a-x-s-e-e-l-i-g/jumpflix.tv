@@ -20,7 +20,12 @@ function escapeXml(value: string) {
 		.replace(/'/g, '&apos;');
 }
 
-export function buildSitemap(site: string, content: ContentItem[], episodes: EpisodeEntry[]) {
+export function buildSitemap(
+	site: string,
+	content: ContentItem[],
+	episodes: EpisodeEntry[],
+	claimedProfiles: ReadonlyMap<string, string> = new Map()
+) {
 	const entries = new Map<string, string | undefined>();
 	function add(path: string, updatedAt?: string) {
 		const date = verifiedDate(updatedAt);
@@ -28,12 +33,15 @@ export function buildSitemap(site: string, content: ContentItem[], episodes: Epi
 		entries.set(path, date && (!existing || date > existing) ? date : existing);
 	}
 	for (const path of ['/', '/nl', '/ja', '/about', '/discover', '/video-map', '/stats']) add(path);
+	for (const profileKey of claimedProfiles.values()) add(`/profile/${profileKey}`);
 	for (const item of content) {
 		if (!item.slug) continue;
 		add(getUrlForItem(item), item.updatedAt);
 		for (const name of [...(item.creators ?? []), ...(item.starring ?? [])]) {
 			const slug = slugify(name);
-			if (slug) add(`/people/${slug}`, item.updatedAt);
+			if (!slug) continue;
+			const profileKey = claimedProfiles.get(slug);
+			add(profileKey ? `/profile/${profileKey}` : `/people/${slug}`, item.updatedAt);
 		}
 	}
 	const series = new Map(

@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import * as env from '$app/env/public';
 	import { getLocale, localizeHref } from '$lib/paraglide/runtime';
+	import { serializeJsonLd } from '$lib/seo';
+	import { personCreditSummary } from '$lib/tv/person-credits';
 	import { getUrlForItem } from '$lib/tv/slug';
 	import { responsivePoster } from '$lib/tv/poster-variants';
 	import BadgeCheck from '@lucide/svelte/icons/badge-check';
@@ -30,6 +33,39 @@
 			data.credits?.roles?.creator ? 'Creator' : ''
 		].filter(Boolean)
 	);
+	const title = $derived(
+		[data.credits?.name ?? data.displayName, verifiedRoles.join(' & '), 'JUMPFLIX']
+			.filter(Boolean)
+			.join(' · ')
+	);
+	const origin = (env.PUBLIC_SITE_URL || 'https://www.jumpflix.tv').replace(/\/$/, '');
+	const seo = $derived.by(() => {
+		if (!data.credits) return null;
+		const { name, roles } = data.credits;
+		const url = `${origin}/profile/${data.profileKey}`;
+		const description =
+			data.details.bio ||
+			(roles && (roles.creator || roles.athlete)
+				? personCreditSummary(name, roles.creator, roles.athlete)
+				: `Explore ${name}’s verified profile on JUMPFLIX.`);
+		return {
+			url,
+			description,
+			image: `${origin}/images/jumpflix.webp`,
+			jsonLd: serializeJsonLd({
+				'@context': 'https://schema.org',
+				'@type': 'ProfilePage',
+				url,
+				mainEntity: {
+					'@type': 'Person',
+					'@id': `${url}#person`,
+					name,
+					alternateName: data.displayName === name ? undefined : data.displayName,
+					description: data.details.bio || undefined
+				}
+			})
+		};
+	});
 	const verifiedLabel = $derived(
 		verifiedRoles.length ? `Verified ${verifiedRoles.join(' and ').toLowerCase()}` : ''
 	);
@@ -52,9 +88,16 @@
 </script>
 
 <svelte:head>
-	<title
-		>{[data.displayName, verifiedRoles.join(' & '), 'JUMPFLIX'].filter(Boolean).join(' · ')}</title
-	>
+	<title>{title}</title>
+	{#if seo}
+		<meta name="description" content={seo.description} />
+		<link rel="canonical" href={seo.url} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={seo.description} />
+		<meta property="og:url" content={seo.url} />
+		<meta property="og:image" content={seo.image} />
+		{@html `<script type="application/ld+json">${seo.jsonLd}</script>`}
+	{/if}
 </svelte:head>
 
 {#snippet artwork(media: Pick<Title, 'thumbnail'>)}

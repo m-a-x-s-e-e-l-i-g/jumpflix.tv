@@ -159,6 +159,35 @@ test('sitemap includes all feed routes, real episodes and undated people without
 	assert.ok(xml.includes('/about</loc>') && xml.includes('/video-map</loc>'));
 });
 
+test('sitemap lists canonical claimed profiles instead of their people redirects', () => {
+	const movie: Movie = {
+		id: 2,
+		type: 'movie',
+		slug: 'a-film',
+		title: 'A film',
+		creators: ['Claimed Creator'],
+		starring: ['Claimed Creator', 'Unclaimed Athlete'],
+		updatedAt: '2026-09-24T10:00:00Z'
+	};
+	const xml = buildSitemap(
+		'https://example.com',
+		[movie],
+		[],
+		new Map([
+			['claimed-creator', 'claimed-creator'],
+			['claimed-without-current-credits', 'claimed-without-current-credits']
+		])
+	);
+	assert.equal(xml.match(/\/profile\/claimed-creator<\/loc>/g)?.length, 1);
+	assert.match(
+		xml,
+		/\/profile\/claimed-creator<\/loc><lastmod>2026-09-24T10:00:00.000Z<\/lastmod>/
+	);
+	assert.ok(!xml.includes('/people/claimed-creator</loc>'));
+	assert.ok(xml.includes('/people/unclaimed-athlete</loc>'));
+	assert.ok(xml.includes('/profile/claimed-without-current-credits</loc></url>'));
+});
+
 test('existing collection membership rules keep their boundaries', () => {
 	const movie: Movie = {
 		id: 2,

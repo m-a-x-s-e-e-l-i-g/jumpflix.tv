@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { toStore } from 'svelte/store';
-	import type { ContentItem, ContentWarning, Episode, Movie } from './types';
+	import type { ContentItem, ContentWarning, Episode } from './types';
+	import { requestPoster } from '$lib/request-poster';
+	import { isYouTubeVideoId } from '$lib/youtube-thumbnails';
 	import { isContentUnavailable, isInlinePlayable } from './utils';
 	import { getUrlForItem, getEpisodeUrl } from './slug';
 	import { browser } from '$app/env';
@@ -258,10 +260,7 @@
 	let playObserver: IntersectionObserver | null = null;
 	let showStickyPlay = false;
 	let isSmallScreen = false;
-	let regeneratingPoster = false;
-	let posterOverrideUrl: string | null = null;
-	let posterRefreshVersion = 0;
-	let lastPosterSelectionKey = '';
+	let refreshingMovieIds = new Set<number>();
 
 	function setupStickyPlayObserver() {
 		if (!browser) return;
@@ -283,67 +282,29 @@
 		playObserver.observe(playObserverEl);
 	}
 
-	function appendCacheBust(url: string, version: number): string {
-		if (!version) return url;
-		return `${url}${url.includes('?') ? '&' : '?'}v=${version}`;
-	}
-
-	$: movieForPoster = selected?.type === 'movie' ? (selected as Movie) : null;
-	$: posterSelectionKey = selected
-		? `${selected.type}:${selected.id}:${selected.thumbnail ?? ''}`
-		: '';
-	$: if (posterSelectionKey !== lastPosterSelectionKey) {
-		lastPosterSelectionKey = posterSelectionKey;
-		posterOverrideUrl = null;
-		posterRefreshVersion = 0;
-		regeneratingPoster = false;
-	}
-	$: isLocalPosterRegenerationEnabled = Boolean(
-		browser &&
-			$pageData?.isAdmin === true &&
-			window.location.hostname === 'localhost' &&
-			movieForPoster?.slug?.trim() &&
-			movieForPoster?.videoId?.trim()
-	);
-	$: resolvedPosterUrl = posterOverrideUrl ?? selected?.thumbnail ?? '';
-	$: displayPosterUrl = resolvedPosterUrl
-		? appendCacheBust(resolvedPosterUrl, posterRefreshVersion)
-		: '';
+	$: canRefreshPoster =
+		$pageData?.isAdmin === true &&
+		selected?.type === 'movie' &&
+		isYouTubeVideoId(selected.videoId ?? '');
+	$: regeneratingPoster = refreshingMovieIds.has(Number(selected?.id));
 
 	async function regeneratePoster() {
-		if (!movieForPoster || regeneratingPoster) return;
-
-		regeneratingPoster = true;
-
+		if (!canRefreshPoster || !selected || regeneratingPoster) return;
+		const { id, title } = selected;
+		const movieId = Number(id);
+		refreshingMovieIds = new Set(refreshingMovieIds).add(movieId);
 		try {
-			const res = await fetch('/api/admin/generate-poster', {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({
-					videoId: movieForPoster.videoId?.trim(),
-					slug: movieForPoster.slug.trim(),
-					title: movieForPoster.title.trim(),
-					includeTitle: false
-				})
-			});
-
-			if (!res.ok) {
-				const body: unknown = await res.json().catch(() => ({}));
-				const message =
-					body !== null && typeof body === 'object' && 'message' in body
-						? String((body as { message: unknown }).message)
-						: '';
-				throw new Error(message || `HTTP ${res.status}`);
+			const result = await requestPoster({ refreshMovieId: movieId });
+			if (selected?.id === id && selected.type === 'movie') {
+				selected = { ...selected, thumbnail: result.posterUrl, blurhash: undefined };
 			}
-
-			const data = (await res.json()) as { posterUrl?: string };
-			posterOverrideUrl = data.posterUrl?.trim() || movieForPoster.thumbnail || null;
-			posterRefreshVersion = Date.now();
-			toast.success('Poster regenerated');
+			toast.success(`Poster refreshed for ${title}`);
+			void invalidateAll();
 		} catch (err: unknown) {
-			toast.error(err instanceof Error ? err.message : 'Failed to regenerate poster');
+			toast.error(err instanceof Error ? err.message : 'Failed to refresh poster');
 		} finally {
-			regeneratingPoster = false;
+			refreshingMovieIds.delete(movieId);
+			refreshingMovieIds = new Set(refreshingMovieIds);
 		}
 	}
 
@@ -1269,7 +1230,7 @@
 						? 'detail-poster detail-poster--series'
 						: 'detail-poster'}
 				>
-					{#if isLocalPosterRegenerationEnabled}
+					{#if canRefreshPoster}
 						<div class="detail-poster-tools">
 							<button
 								type="button"
@@ -1277,17 +1238,17 @@
 								on:click|stopPropagation={regeneratePoster}
 								disabled={regeneratingPoster}
 								data-busy={regeneratingPoster}
-								aria-label={regeneratingPoster ? 'Regenerating poster' : 'Regenerate poster'}
-								title={regeneratingPoster ? 'Regenerating poster' : 'Regenerate poster'}
+								aria-busy={regeneratingPoster}
+								title="Generate a new poster from the YouTube thumbnail"
 							>
 								<RefreshCwIcon class="h-4 w-4" />
 								<span>{regeneratingPoster ? 'Refreshing…' : 'Refresh poster'}</span>
 							</button>
 						</div>
 					{/if}
-					{#if resolvedPosterUrl}
+					{#if selected.thumbnail}
 						<CatalogImage
-							src={displayPosterUrl}
+							src={selected.thumbnail}
 							alt={selected.title}
 							width={540}
 							height={810}
@@ -1984,19 +1945,6 @@
 		top: 0.7rem;
 		right: 0.7rem;
 		z-index: 2;
-		opacity: 0;
-		transform: translateY(-0.2rem);
-		pointer-events: none;
-		transition:
-			opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
-			transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-	}
-
-	.detail-poster:hover .detail-poster-tools,
-	.detail-poster:focus-within .detail-poster-tools {
-		opacity: 1;
-		transform: translateY(0);
-		pointer-events: auto;
 	}
 
 	.detail-poster-refresh {

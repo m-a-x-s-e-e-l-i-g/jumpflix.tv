@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { getStore } from '@netlify/blobs';
 import { z } from 'zod';
+import { MAX_POSTER_PROMPT_LENGTH } from '../poster-prompt';
 import { isYouTubeVideoId } from '../youtube-thumbnails';
 
 export const posterSlug = z
@@ -25,7 +26,10 @@ export const posterRequest = z
 	.refine((input) => (input.videoId || input.thumbnailUrl) && (!input.includeTitle || input.title));
 
 export const posterJobRequest = z.union([
-	z.strictObject({ refreshMovieId: z.int().positive() }),
+	z.strictObject({
+		refreshMovieId: z.int().positive(),
+		prompt: z.string().trim().min(1).max(MAX_POSTER_PROMPT_LENGTH).optional()
+	}),
 	posterRequest
 ]);
 

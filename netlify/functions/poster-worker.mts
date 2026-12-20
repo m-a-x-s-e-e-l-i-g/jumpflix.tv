@@ -41,14 +41,14 @@ export default async function (request: Request) {
 	let outcome: PosterJob;
 	try {
 		if ('refreshMovieId' in value.input) {
-			const { refreshMovieId } = value.input;
+			const { refreshMovieId, prompt } = value.input;
 			const db = createClient<Database>(
 				process.env.PUBLIC_SUPABASE_URL ?? '',
 				process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
 				{ auth: { persistSession: false } }
 			);
 			const result = await refreshMoviePoster(db, refreshMovieId, (input) =>
-				generatePoster(input, storage, apiKey)
+				generatePoster(input, storage, apiKey, prompt)
 			);
 			outcome = { state: 'ready', result, refreshedMovieId: refreshMovieId };
 		} else {

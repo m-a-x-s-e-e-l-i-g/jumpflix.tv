@@ -6,9 +6,7 @@ import {
 } from '../youtube-thumbnails';
 import { MAX_POSTER_BYTES, uploadPoster, type posterStorage } from './poster-storage';
 import type { PosterRequest } from './poster-jobs';
-
-const posterPrompt =
-	"make movie poster sized image, keep existing text, don't add any additional text, no borders or frames around the poster.";
+import { DEFAULT_POSTER_PROMPT } from '../poster-prompt';
 
 async function loadThumbnail(url: string) {
 	const response = await fetch(url, { signal: AbortSignal.timeout(10_000), redirect: 'error' });
@@ -41,7 +39,8 @@ async function loadThumbnail(url: string) {
 export async function generatePoster(
 	input: PosterRequest,
 	storage: NonNullable<ReturnType<typeof posterStorage>>,
-	apiKey: string
+	apiKey: string,
+	promptOverride?: string
 ) {
 	const urls = input.videoId ? getYouTubeThumbnailCandidates(input.videoId) : [input.thumbnailUrl!];
 	let source: Awaited<ReturnType<typeof loadThumbnail>> = null;
@@ -62,9 +61,11 @@ export async function generatePoster(
 		image: await toFile(await source.image.jpeg().toBuffer(), 'thumbnail.jpg', {
 			type: 'image/jpeg'
 		}),
-		prompt: input.includeTitle
-			? `make movie poster sized image, include the movie title "${title}" as part of the poster design, preserve other important existing visual elements, no borders or frames around the poster, don't add any other text.`
-			: posterPrompt,
+		prompt:
+			promptOverride ??
+			(input.includeTitle
+				? `make movie poster sized image, include the movie title "${title}" as part of the poster design, preserve other important existing visual elements, no borders or frames around the poster, don't add any other text.`
+				: DEFAULT_POSTER_PROMPT),
 		model: 'gpt-image-2.6-flare',
 		n: 1,
 		size: '1024x1536',

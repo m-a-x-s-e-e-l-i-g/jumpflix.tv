@@ -1,3 +1,6 @@
+import { createClient } from '@supabase/supabase-js';
+import type { Database } from '../../src/lib/supabase/types';
+import { refreshMoviePoster } from '../../src/lib/server/refresh-movie-poster';
 import { generatePoster } from '../../src/lib/server/generate-poster';
 import {
 	isSignedPosterJob,
@@ -37,7 +40,20 @@ export default async function (request: Request) {
 
 	let outcome: PosterJob;
 	try {
-		outcome = { state: 'ready', result: await generatePoster(value.input, storage, apiKey) };
+		if ('refreshMovieId' in value.input) {
+			const { refreshMovieId } = value.input;
+			const db = createClient<Database>(
+				process.env.PUBLIC_SUPABASE_URL ?? '',
+				process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
+				{ auth: { persistSession: false } }
+			);
+			const result = await refreshMoviePoster(db, refreshMovieId, (input) =>
+				generatePoster(input, storage, apiKey)
+			);
+			outcome = { state: 'ready', result, refreshedMovieId: refreshMovieId };
+		} else {
+			outcome = { state: 'ready', result: await generatePoster(value.input, storage, apiKey) };
+		}
 	} catch (error) {
 		console.error(
 			'Poster generation failed',
@@ -45,7 +61,10 @@ export default async function (request: Request) {
 		);
 		outcome = {
 			state: 'failed',
-			message: 'Could not generate the poster. Try again or upload an image.'
+			message:
+				'refreshMovieId' in value.input
+					? 'Could not refresh the poster. Reload the movie and try again.'
+					: 'Could not generate the poster. Try again or upload an image.'
 		};
 	}
 	await store.setJSON(id.data, outcome, { onlyIfMatch: lease.etag });

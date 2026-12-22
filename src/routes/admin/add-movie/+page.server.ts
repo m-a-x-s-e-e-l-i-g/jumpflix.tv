@@ -6,7 +6,7 @@ import { requireAdmin } from '$lib/server/admin';
 import { slugify } from '$lib/tv/slug';
 import { importSpotifyTracklistFromYouTube } from '$lib/server/tracklist-import.server';
 import { invalidateContentCache } from '$lib/server/content-service';
-import { fetchPlaylistItems, type PlaylistItem } from '$lib/server/youtube-playlist.server';
+import { parseSeasonDrafts, preparePlaylistSeasons } from '$lib/server/playlist-series';
 import { fetchMovieVideoMetadata } from '$lib/server/video-metadata';
 import { linkSubmissionTitle, videoSourceUrl } from '$lib/server/video-submission-source';
 
@@ -44,105 +44,6 @@ function parseArrayInput(input: string): string[] {
 		.split(',')
 		.map((s) => s.trim())
 		.filter((s) => s.length > 0);
-}
-
-function parsePlaylistId(input: string): string | null {
-	const trimmed = input.trim();
-	if (!trimmed) return null;
-
-	try {
-		const url = new URL(trimmed);
-		const host = url.hostname.toLowerCase();
-		if (host === 'youtube.com' || host === 'www.youtube.com') {
-			const listParam = url.searchParams.get('list');
-			if (listParam && /^[A-Za-z0-9_-]{10,}$/.test(listParam)) return listParam;
-		}
-	} catch {
-		// Keep parsing as a raw playlist ID.
-	}
-
-	if (/^[A-Za-z0-9_-]{10,}$/.test(trimmed)) return trimmed;
-	return null;
-}
-
-type EpisodeOrder = 'playlist' | 'reverse' | 'oldest' | 'newest';
-
-type SeasonDraft = {
-	playlistId: string;
-	customName: string | null;
-	episodeOrder: EpisodeOrder;
-	excludedVideoIds: string[];
-};
-
-function parseEpisodeOrder(value: unknown): EpisodeOrder {
-	return value === 'reverse' || value === 'oldest' || value === 'newest' ? value : 'playlist';
-}
-
-function orderPlaylistItems(items: PlaylistItem[], episodeOrder: EpisodeOrder): PlaylistItem[] {
-	if (episodeOrder === 'playlist') return items;
-	if (episodeOrder === 'reverse') return items.toReversed();
-
-	const direction = episodeOrder === 'oldest' ? 1 : -1;
-	return items
-		.map((item, index) => ({ item, index, publishedAt: Date.parse(item.publishedAt ?? '') }))
-		.sort((a, b) => {
-			const aHasDate = Number.isFinite(a.publishedAt);
-			const bHasDate = Number.isFinite(b.publishedAt);
-			if (!aHasDate && !bHasDate) return a.index - b.index;
-			if (!aHasDate) return 1;
-			if (!bHasDate) return -1;
-			return (a.publishedAt - b.publishedAt) * direction || a.index - b.index;
-		})
-		.map(({ item }) => item);
-}
-
-function parseSeasonDrafts(form: FormData): SeasonDraft[] {
-	const raw = String(form.get('seasons_json') || '').trim();
-	if (raw) {
-		try {
-			const parsed = JSON.parse(raw) as Array<{
-				playlistId?: unknown;
-				customName?: unknown;
-				episodeOrder?: unknown;
-				excludedVideoIds?: unknown;
-			}>;
-			if (Array.isArray(parsed)) {
-				const drafts = parsed
-					.map((item) => {
-						const playlistId = parsePlaylistId(String(item?.playlistId || ''));
-						if (!playlistId) return null;
-						const customName = String(item?.customName || '').trim() || null;
-						const excludedVideoIds = Array.isArray(item?.excludedVideoIds)
-							? item.excludedVideoIds
-									.map((id) => String(id).trim())
-									.filter((id) => /^[A-Za-z0-9_-]{6,}$/.test(id))
-							: [];
-						return {
-							playlistId,
-							customName,
-							episodeOrder: parseEpisodeOrder(item?.episodeOrder),
-							excludedVideoIds: [...new Set(excludedVideoIds)]
-						};
-					})
-					.filter((item): item is SeasonDraft => item !== null);
-				if (drafts.length > 0) return drafts;
-			}
-		} catch {
-			// Fall back to legacy single-season fields.
-		}
-	}
-
-	const legacyPlaylistId = parsePlaylistId(String(form.get('playlist_id') || ''));
-	if (!legacyPlaylistId) return [];
-
-	return [
-		{
-			playlistId: legacyPlaylistId,
-			customName: String(form.get('season_name') || '').trim() || null,
-			episodeOrder: 'playlist',
-			excludedVideoIds: []
-		}
-	];
 }
 
 export const actions: Actions = {
@@ -273,7 +174,7 @@ export const actions: Actions = {
 
 		const seasons = parseSeasonDrafts(form);
 		if (seasons.length === 0) {
-			return fail(400, { message: 'At least one valid season playlist is required' });
+			return fail(400, { message: 'Enter a valid playlist for every season.' });
 		}
 
 		const year = String(form.get('year') || '').trim() || null;
@@ -283,8 +184,15 @@ export const actions: Actions = {
 
 		const supabase = createSupabaseServiceClient();
 
+		let prepared;
+		try {
+			prepared = await preparePlaylistSeasons(seasons);
+		} catch (err) {
+			return fail(400, { message: err instanceof Error ? err.message : 'Could not load episodes.' });
+		}
+
 		const { data: series, error: seriesError } = await supabase
-			.rpc('save_catalog_entry', {
+			.rpc('save_playlist_series', {
 				submission_id: submissionId.data,
 				entry: {
 					slug,
@@ -299,47 +207,12 @@ export const actions: Actions = {
 					creators: parseArrayInput(String(form.get('creators') || '')),
 					starring: parseArrayInput(String(form.get('starring') || ''))
 				},
-				seasons: seasons.map((season, index) => ({
-					season_number: index + 1,
-					playlist_id: season.playlistId,
-					custom_name: season.customName
-				}))
+				seasons: prepared
 			})
 			.single();
 
 		if (seriesError) {
 			return fail(400, { message: seriesError.message });
-		}
-
-		const seasonsByNumber = new Map(
-			series.created_seasons.map((season) => [season.season_number, season.id])
-		);
-
-		// Sync episodes from each playlist (best-effort)
-		for (const [index, season] of seasons.entries()) {
-			const seasonId = seasonsByNumber.get(index + 1);
-			if (seasonId === undefined) continue;
-
-			try {
-				const playlistItems = await fetchPlaylistItems(season.playlistId);
-				const excludedVideoIds = new Set(season.excludedVideoIds);
-				const includedItems = playlistItems.filter((item) => !excludedVideoIds.has(item.id));
-				const items = orderPlaylistItems(includedItems, season.episodeOrder);
-				if (items.length === 0) continue;
-
-				const episodes = items.map((item, episodeIndex) => ({
-					season_id: seasonId,
-					episode_number: episodeIndex + 1,
-					video_id: item.id,
-					title: item.title,
-					thumbnail: item.thumbnail ?? null,
-					published_at: item.publishedAt ?? null
-				}));
-
-				await supabase.from('series_episodes').insert(episodes);
-			} catch {
-				// best-effort only — series and seasons are already saved
-			}
 		}
 
 		await invalidateContentCache();

@@ -740,6 +740,10 @@ export type Database = {
 			};
 		};
 		Functions: {
+			save_playlist_series: {
+				Args: { entry: Json; submission_id: string | null; seasons: Json };
+				Returns: { id: number; slug: string }[];
+			};
 			save_catalog_entry: {
 				Args: { entry: Json; submission_id: string | null; seasons?: Json };
 				Returns: {

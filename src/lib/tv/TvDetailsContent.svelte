@@ -260,7 +260,7 @@
 	let playObserver: IntersectionObserver | null = null;
 	let showStickyPlay = false;
 	let isSmallScreen = false;
-	let refreshingMovieIds = new Set<number>();
+	let refreshingPosterIds = new Set<number>();
 
 	function setupStickyPlayObserver() {
 		if (!browser) return;
@@ -284,18 +284,24 @@
 
 	$: canRefreshPoster =
 		$pageData?.isAdmin === true &&
-		selected?.type === 'movie' &&
-		isYouTubeVideoId(selected.videoId ?? '');
-	$: regeneratingPoster = refreshingMovieIds.has(Number(selected?.id));
+		(selected?.type === 'movie'
+			? isYouTubeVideoId(selected.videoId ?? '')
+			: selected?.type === 'series' &&
+				selected.seasons.some(
+					(season) => season.playlistId || season.episodes?.some((ep) => isYouTubeVideoId(ep.id))
+				));
+	$: regeneratingPoster = refreshingPosterIds.has(Number(selected?.id));
 
 	async function regeneratePoster(prompt: string) {
 		if (!canRefreshPoster || !selected || regeneratingPoster) return;
-		const { id, title } = selected;
-		const movieId = Number(id);
-		refreshingMovieIds = new Set(refreshingMovieIds).add(movieId);
+		const { id, title, type } = selected;
+		const mediaId = Number(id);
+		refreshingPosterIds = new Set(refreshingPosterIds).add(mediaId);
 		try {
-			const result = await requestPoster({ refreshMovieId: movieId, prompt });
-			if (selected?.id === id && selected.type === 'movie') {
+			const result = await requestPoster(
+				type === 'series' ? { refreshSeriesId: mediaId, prompt } : { refreshMovieId: mediaId, prompt }
+			);
+			if (selected?.id === id && selected.type === type) {
 				selected = { ...selected, thumbnail: result.posterUrl, blurhash: undefined };
 			}
 			toast.success(`Poster refreshed for ${title}`);
@@ -303,8 +309,8 @@
 		} catch (err: unknown) {
 			toast.error(err instanceof Error ? err.message : 'Failed to refresh poster');
 		} finally {
-			refreshingMovieIds.delete(movieId);
-			refreshingMovieIds = new Set(refreshingMovieIds);
+			refreshingPosterIds.delete(mediaId);
+			refreshingPosterIds = new Set(refreshingPosterIds);
 		}
 	}
 
@@ -1235,6 +1241,7 @@
 							{#key selected.id}
 								<PosterPromptDialog
 									title={selected.title}
+									series={selected.type === 'series'}
 									busy={regeneratingPoster}
 									onGenerate={regeneratePoster}
 								/>

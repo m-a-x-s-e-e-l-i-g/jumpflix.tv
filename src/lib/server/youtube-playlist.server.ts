@@ -1,6 +1,8 @@
+import { isYouTubeVideoId } from '../youtube-thumbnails';
+
 /**
  * Server-side YouTube playlist utilities.
- * Uses the public Atom feed (no API key required) to fetch playlist items.
+ * Uses the public Atom feed with a fallback to the playlist page.
  */
 
 export interface PlaylistItem {
@@ -34,9 +36,10 @@ function between(input: string, startTag: string, endTag: string): string | unde
  * Fetch playlist items from YouTube's public Atom feed.
  * Note: the Atom feed is limited to the most recent 15 videos.
  */
-export async function fetchPlaylistItems(playlistId: string): Promise<PlaylistItem[]> {
+async function fetchFeedItems(playlistId: string): Promise<PlaylistItem[]> {
 	const url = `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(playlistId)}`;
 	const res = await fetch(url, {
+		signal: AbortSignal.timeout(5000),
 		headers: { 'User-Agent': 'Mozilla/5.0 (compatible; JUMPFLIX/1.0)' }
 	});
 	if (!res.ok) {
@@ -63,7 +66,7 @@ export async function fetchPlaylistItems(playlistId: string): Promise<PlaylistIt
 
 			return { id: videoId, title, description, publishedAt, thumbnail, position: idx + 1 };
 		})
-		.filter((item) => item.id.length > 0);
+		.filter((item) => isYouTubeVideoId(item.id));
 
 	return items;
 }
@@ -71,10 +74,7 @@ export async function fetchPlaylistItems(playlistId: string): Promise<PlaylistIt
 /**
  * Fetch playlist title and channel name by scraping the playlist page.
  */
-export async function scrapePlaylistInfo(
-	playlistId: string,
-	signal?: AbortSignal
-): Promise<{ title: string; channelName: string; description: string }> {
+export async function scrapePlaylistInfo(playlistId: string, signal = AbortSignal.timeout(7000)) {
 	const url = `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}`;
 	const res = await fetch(url, {
 		signal,
@@ -86,7 +86,7 @@ export async function scrapePlaylistInfo(
 	});
 
 	if (!res.ok) {
-		return { title: '', channelName: '', description: '' };
+		return { title: '', channelName: '', description: '', items: [] as PlaylistItem[] };
 	}
 
 	const html = await res.text();
@@ -99,18 +99,47 @@ export async function scrapePlaylistInfo(
 	// Try to extract the author and original playlist description from ytInitialData.
 	let channelName = '';
 	let description = '';
+	const items: PlaylistItem[] = [];
+	const seen = new Set<string>();
 	try {
-		const dataMatch = html.match(/var ytInitialData\s*=\s*(\{.{0,2000000}\});/s);
+		const dataMatch = html.match(/var ytInitialData\s*=\s*(\{.*?\});\s*<\/script>/s);
 		if (dataMatch?.[1]) {
-			const data = JSON.parse(dataMatch[1]) as Record<string, unknown>;
+			// Restrict candidates to video rows whose watch link belongs to this playlist.
+			const data = JSON.parse(dataMatch[1], (key, row) => {
+				if (key !== 'lockupViewModel' && key !== 'playlistVideoRenderer') return row;
+				const watch =
+					row?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint ??
+					row?.navigationEndpoint?.watchEndpoint;
+				const id = watch?.videoId;
+				const name =
+					row?.metadata?.lockupMetadataViewModel?.title?.content ?? row?.title?.runs?.[0]?.text;
+				if (
+					watch?.playlistId === playlistId &&
+					typeof id === 'string' &&
+					isYouTubeVideoId(id) &&
+					typeof name === 'string' &&
+					name.trim() &&
+					!seen.has(id) &&
+					row.isPlayable !== false
+				) {
+					seen.add(id);
+					items.push({
+						id,
+						title: name.trim(),
+						thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+						position: items.length + 1
+					});
+				}
+				return row;
+			}) as Record<string, unknown>;
 			const metadata = (data.metadata as Record<string, unknown> | undefined)
 				?.playlistMetadataRenderer as { description?: unknown } | undefined;
 			if (typeof metadata?.description === 'string') description = metadata.description;
 			// Navigate to owner channel name in the data
-			const header = (
-				(data?.header as Record<string, unknown>)
-					?.playlistHeaderRenderer as Record<string, unknown>
-			);
+			const header = (data?.header as Record<string, unknown>)?.playlistHeaderRenderer as Record<
+				string,
+				unknown
+			>;
 			if (header) {
 				const ownerText = (header?.ownerText as Record<string, unknown>)?.runs;
 				if (Array.isArray(ownerText) && ownerText.length > 0) {
@@ -122,18 +151,28 @@ export async function scrapePlaylistInfo(
 		// ignore parse errors
 	}
 
-	return { title, channelName, description };
+	return { title, channelName, description, items };
 }
 
-/**
- * Fetch full playlist metadata: title, channel name, items from Atom feed.
- */
-export async function fetchPlaylistMetadata(playlistId: string): Promise<PlaylistMetadata> {
-	const [items, info] = await Promise.all([
-		fetchPlaylistItems(playlistId),
-		scrapePlaylistInfo(playlistId)
-	]);
+export async function fetchPlaylistItems(playlistId: string): Promise<PlaylistItem[]> {
+	const feed = await fetchFeedItems(playlistId).catch(() => []);
+	if (feed.length) return feed;
+	return (await scrapePlaylistInfo(playlistId)).items;
+}
 
+export async function fetchPlaylistMetadata(playlistId: string): Promise<PlaylistMetadata> {
+	const [feed, info] = await Promise.all([
+		fetchFeedItems(playlistId).catch(() => []),
+		scrapePlaylistInfo(playlistId).catch(() => ({
+			title: '',
+			channelName: '',
+			description: '',
+			items: []
+		}))
+	]);
+	const items = feed.length ? feed : info.items;
+	if (!items.length)
+		throw new Error('No public episodes available. Check the playlist or try again.');
 	const firstPublishedAt = items[0]?.publishedAt ?? '';
 	const year = firstPublishedAt ? new Date(firstPublishedAt).getFullYear().toString() : '';
 

@@ -25,11 +25,10 @@ export const posterRequest = z
 	})
 	.refine((input) => (input.videoId || input.thumbnailUrl) && (!input.includeTitle || input.title));
 
+const refreshPrompt = z.string().trim().min(1).max(MAX_POSTER_PROMPT_LENGTH).optional();
 export const posterJobRequest = z.union([
-	z.strictObject({
-		refreshMovieId: z.int().positive(),
-		prompt: z.string().trim().min(1).max(MAX_POSTER_PROMPT_LENGTH).optional()
-	}),
+	z.strictObject({ refreshMovieId: z.int().positive(), prompt: refreshPrompt }),
+	z.strictObject({ refreshSeriesId: z.int().positive(), prompt: refreshPrompt }),
 	posterRequest
 ]);
 
@@ -41,7 +40,7 @@ export type PosterResult = {
 };
 export type PosterJob =
 	| { state: 'queued' | 'running'; input: z.infer<typeof posterJobRequest>; updatedAt: number }
-	| { state: 'ready'; result: PosterResult; refreshedMovieId?: number }
+	| { state: 'ready'; result: PosterResult; refreshedMovieId?: number; refreshedSeriesId?: number }
 	| { state: 'failed'; message: string };
 
 export const posterJobs = () => getStore({ name: 'poster-jobs', consistency: 'strong' });

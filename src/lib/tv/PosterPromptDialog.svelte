@@ -12,10 +12,12 @@
 
 	let {
 		title,
+		series = false,
 		busy,
 		onGenerate
 	}: {
 		title: string;
+		series?: boolean;
 		busy: boolean;
 		onGenerate: (prompt: string) => void;
 	} = $props();
@@ -66,8 +68,12 @@
 				>Refresh poster for {title}</DialogTitle
 			>
 			<DialogDescription class="text-sm leading-5 text-slate-300">
-				Generate a new poster from the YouTube thumbnail. It will replace the current poster when
-				ready.
+				{#if series}
+					Use the thumbnail of the first available YouTube episode to generate a new series poster.
+				{:else}
+					Generate a new poster from the YouTube thumbnail.
+				{/if}
+				It will replace the current poster when ready.
 			</DialogDescription>
 		</div>
 		<form onsubmit={submit} class="grid gap-5">

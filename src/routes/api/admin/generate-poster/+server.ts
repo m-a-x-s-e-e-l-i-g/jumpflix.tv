@@ -54,6 +54,7 @@ export const GET: RequestHandler = async ({ locals, url, setHeaders }) => {
 	if (!id.success) error(404, 'Poster job not found.');
 	const job = (await posterJobs().get(id.data, { type: 'json' })) as PosterJob | null;
 	if (!job) error(404, 'Poster job not found.');
-	if (job.state === 'ready' && job.refreshedMovieId) await invalidateContentCache();
+	if (job.state === 'ready' && (job.refreshedMovieId || job.refreshedSeriesId))
+		await invalidateContentCache();
 	return json(publicPosterJob(job));
 };

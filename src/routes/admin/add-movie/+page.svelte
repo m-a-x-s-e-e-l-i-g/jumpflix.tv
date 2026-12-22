@@ -1144,7 +1144,12 @@
 			<input
 				type="hidden"
 				name="seasons_json"
-				value={JSON.stringify(seasonDrafts)}
+				value={JSON.stringify(seasonDrafts.map((season, index) => ({
+					...season,
+					preview: index === 0 && season.playlistId === playlistMeta?.playlistId
+						? playlistMeta.items.map(({ id, title, publishedAt }) => ({ id, title, publishedAt }))
+						: undefined
+				})))}
 			/>
 			<input type="hidden" name="thumbnail" value={seriesPosterUrl} />
 			<input type="hidden" name="paid" value={seriesPaid ? 'true' : 'false'} />
@@ -1475,7 +1480,7 @@
 				{/if}
 				<button
 					type="submit"
-					disabled={normalizingPlaylist || generatingSeriesPoster || uploadingSeriesPoster}
+					disabled={normalizingPlaylist || generatingSeriesPoster || uploadingSeriesPoster || !previewItems.length}
 					class="inline-flex items-center justify-center rounded-full bg-[#e50914] px-8 py-3 text-sm font-medium text-white transition hover:bg-[#ff1a27] focus-visible:ring-2 focus-visible:ring-[#e50914] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
 				>
 					Create Series & Sync Episodes

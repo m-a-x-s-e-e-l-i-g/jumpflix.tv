@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from '../../src/lib/supabase/types';
-import { refreshMoviePoster } from '../../src/lib/server/refresh-movie-poster';
+import { refreshCatalogPoster } from '../../src/lib/server/refresh-catalog-poster';
 import { generatePoster } from '../../src/lib/server/generate-poster';
 import {
 	isSignedPosterJob,
@@ -40,17 +40,21 @@ export default async function (request: Request) {
 
 	let outcome: PosterJob;
 	try {
-		if ('refreshMovieId' in value.input) {
-			const { refreshMovieId, prompt } = value.input;
+		if ('refreshMovieId' in value.input || 'refreshSeriesId' in value.input) {
+			const input = value.input;
+			const series = 'refreshSeriesId' in input;
+			const mediaId = series ? input.refreshSeriesId : input.refreshMovieId;
 			const db = createClient<Database>(
 				process.env.PUBLIC_SUPABASE_URL ?? '',
 				process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
 				{ auth: { persistSession: false } }
 			);
-			const result = await refreshMoviePoster(db, refreshMovieId, (input) =>
-				generatePoster(input, storage, apiKey, prompt)
+			const result = await refreshCatalogPoster(db, mediaId, series ? 'series' : 'movie', (source) =>
+				generatePoster(source, storage, apiKey, input.prompt)
 			);
-			outcome = { state: 'ready', result, refreshedMovieId: refreshMovieId };
+			outcome = series
+				? { state: 'ready', result, refreshedSeriesId: mediaId }
+				: { state: 'ready', result, refreshedMovieId: mediaId };
 		} else {
 			outcome = { state: 'ready', result: await generatePoster(value.input, storage, apiKey) };
 		}
@@ -62,8 +66,8 @@ export default async function (request: Request) {
 		outcome = {
 			state: 'failed',
 			message:
-				'refreshMovieId' in value.input
-					? 'Could not refresh the poster. Reload the movie and try again.'
+				'refreshMovieId' in value.input || 'refreshSeriesId' in value.input
+					? 'Could not refresh the poster. Reload the page and try again.'
 					: 'Could not generate the poster. Try again or upload an image.'
 		};
 	}

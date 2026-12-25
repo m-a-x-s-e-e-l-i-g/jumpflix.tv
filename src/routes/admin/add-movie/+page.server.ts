@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Actions, PageServerLoad } from './$types';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { requireAdmin } from '$lib/server/admin';
+import { parseMovieSource } from '$lib/server/movie-source';
 import { slugify } from '$lib/tv/slug';
 import { importSpotifyTracklistFromYouTube } from '$lib/server/tracklist-import.server';
 import { invalidateContentCache } from '$lib/server/content-service';
@@ -63,35 +64,9 @@ export const actions: Actions = {
 		const slugInput = String(form.get('slug') || '').trim();
 		const slug = slugInput || defaultSlug;
 
-		const providerInput = String(form.get('provider') || '')
-			.trim()
-			.toLowerCase();
-		let normalizedProvider: string | null = providerInput || null;
-
-		let youtubeVideoId = String(form.get('video_id') || '').trim() || null;
-		let vimeoId = String(form.get('vimeo_id') || '').trim() || null;
-		const streamUrl = String(form.get('stream_url') || '').trim() || null;
-
-		if (providerInput === 'vimeo') {
-			if (!vimeoId && youtubeVideoId) vimeoId = youtubeVideoId;
-			youtubeVideoId = null;
-		}
-
-		if (providerInput === 'youtube') {
-			if (!youtubeVideoId && vimeoId) youtubeVideoId = vimeoId;
-			vimeoId = null;
-		}
-
-		if (!normalizedProvider) {
-			if (vimeoId && !youtubeVideoId) normalizedProvider = 'vimeo';
-			if (youtubeVideoId && !vimeoId) normalizedProvider = 'youtube';
-			if (streamUrl) {
-				if (/\.m3u8(?:$|[?#])/i.test(streamUrl)) normalizedProvider = 'hls';
-				else if (/(bunnycdn|b-cdn|mediadelivery|bunny)/i.test(streamUrl))
-					normalizedProvider = 'bunny';
-				else normalizedProvider = 'direct';
-			}
-		}
+		const source = parseMovieSource(form);
+		if (!source) return fail(400, { message: 'Enter a valid HTTP or HTTPS film link without credentials.' });
+		const { video_id: youtubeVideoId, vimeo_id: vimeoId, stream_url: streamUrl } = source;
 
 		const supabase = createSupabaseServiceClient();
 		// Re-fetch from the selected provider on the server; never trust a browser-supplied date.
@@ -121,15 +96,11 @@ export const actions: Actions = {
 					description: String(form.get('description') || '').trim() || null,
 					year,
 					duration: String(form.get('duration') || '').trim() || null,
-					video_id: youtubeVideoId,
-					vimeo_id: vimeoId,
+					...source,
 					video_metadata: videoMetadata,
 					thumbnail: String(form.get('thumbnail') || '').trim() || null,
 					blurhash: String(form.get('blurhash') || '').trim() || null,
 					paid: form.get('paid') === 'true',
-					provider: normalizedProvider,
-					external_url: String(form.get('external_url') || '').trim() || null,
-					stream_url: streamUrl,
 					trakt: String(form.get('trakt') || '').trim() || null,
 					creators: parseArrayInput(String(form.get('creators') || '')),
 					starring: parseArrayInput(String(form.get('starring') || ''))

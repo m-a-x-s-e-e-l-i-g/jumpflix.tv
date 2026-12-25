@@ -2,6 +2,7 @@
 	import { toStore } from 'svelte/store';
 	import type { ContentItem, ContentWarning, Episode } from './types';
 	import { requestPoster } from '$lib/request-poster';
+	import { moviePosterSource } from '$lib/movie-poster-source';
 	import { isYouTubeVideoId } from '$lib/youtube-thumbnails';
 	import { isContentUnavailable, isInlinePlayable } from './utils';
 	import { getUrlForItem, getEpisodeUrl } from './slug';
@@ -282,14 +283,15 @@
 		playObserver.observe(playObserverEl);
 	}
 
+	$: movieRefreshSource =
+		selected?.type === 'movie' ? moviePosterSource(selected.videoId, selected.thumbnail) : null;
 	$: canRefreshPoster =
 		$pageData?.isAdmin === true &&
-		(selected?.type === 'movie'
-			? isYouTubeVideoId(selected.videoId ?? '')
-			: selected?.type === 'series' &&
+		(!!movieRefreshSource ||
+			(selected?.type === 'series' &&
 				selected.seasons.some(
 					(season) => season.playlistId || season.episodes?.some((ep) => isYouTubeVideoId(ep.id))
-				));
+				)));
 	$: regeneratingPoster = refreshingPosterIds.has(Number(selected?.id));
 
 	async function regeneratePoster(prompt: string) {
@@ -1241,7 +1243,11 @@
 							{#key selected.id}
 								<PosterPromptDialog
 									title={selected.title}
-									series={selected.type === 'series'}
+									source={selected.type === 'series'
+										? 'series'
+										: movieRefreshSource?.thumbnailUrl
+											? 'poster'
+											: 'youtube'}
 									busy={regeneratingPoster}
 									onGenerate={regeneratePoster}
 								/>

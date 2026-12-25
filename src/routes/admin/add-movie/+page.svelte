@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { detectStreamProvider, externalFilmDefaults } from '$lib/movie-source';
 	import { requestPoster, type PosterResult } from '$lib/request-poster';
 	import { enhance } from '$app/forms';
 	import { onMount, untrack } from 'svelte';
@@ -15,8 +16,16 @@
 	const submission = untrack(() => data.submission);
 	const submissionQuery = submission ? `&submission=${submission.id}` : '';
 
-	// Source URL state (YouTube or Vimeo)
+	// Source URL and optional manual override for ambiguous links
 	let sourceUrl = $state(submission?.sourceUrl ?? '');
+	let sourceMode = $state<'external' | 'video' | null>(null);
+	let parsedSource = $derived(parseSource(sourceUrl));
+	let isStreamSource = $derived(parsedSource && 'streamUrl' in parsedSource);
+	let externalDefaults = $derived(
+		isStreamSource && !extractPlaylistId(sourceUrl) ? externalFilmDefaults(sourceUrl) : null
+	);
+	let externalOnly = $derived(sourceMode ? sourceMode === 'external' : !!externalDefaults);
+	let externalProvider = $derived(externalDefaults?.provider ?? '');
 	let fetchingMeta = $state(false);
 	let metaError = $state('');
 	let metaFetched = $state(false);
@@ -41,7 +50,7 @@
 	let trakt = $state('');
 	let creators = $state('');
 	let starring = $state('');
-	let paid = $state(false);
+	let paid = $derived(externalOnly && !!externalDefaults?.paid);
 	let provider = $state('');
 	let generatingPoster = $state(false);
 	let posterGenerationError = $state('');
@@ -96,11 +105,12 @@
 		year: string;
 		items: PlaylistItem[];
 	};
-	let detectedPlaylistId = $state(
+	let playlistId = $state(
 		submission?.sourceUrl && !extractVideoId(submission.sourceUrl)
 			? (extractPlaylistId(submission.sourceUrl) ?? '')
 			: ''
 	);
+	let detectedPlaylistId = $derived(externalOnly ? '' : playlistId);
 	let playlistMeta = $state<PlaylistMeta | null>(null);
 	let fetchingPlaylist = $state(false);
 	let playlistError = $state('');
@@ -152,8 +162,8 @@
 			if (detectedPlaylistId) {
 				void fetchPlaylistMetadata();
 			} else {
-				const source = parseSource(sourceUrl);
-				if (source && source.provider !== 'direct') void fetchMetadata();
+				const source = parsedSource;
+				if (!externalOnly && source && source.provider !== 'direct') void fetchMetadata();
 			}
 		}
 		return () => posterRequests.abort();
@@ -609,7 +619,7 @@
 	}
 
 	$effect(() => {
-		const id = videoId.trim();
+		const id = externalOnly ? '' : videoId.trim();
 		if (id === lastThumbVideoId) return;
 		updateYouTubeThumbFromVideoId(id);
 	});
@@ -702,13 +712,6 @@
 				externalUrl: string;
 		  };
 
-	function detectStreamProvider(url: string): 'hls' | 'bunny' | 'direct' {
-		const trimmed = url.trim();
-		if (/\.m3u8(?:$|[?#])/i.test(trimmed)) return 'hls';
-		if (/(bunnycdn|b-cdn|mediadelivery|bunny)/i.test(trimmed)) return 'bunny';
-		return 'direct';
-	}
-
 	function parseSource(url: string): ParsedSource | null {
 		const ytId = extractVideoId(url);
 		if (ytId) {
@@ -742,8 +745,8 @@
 
 	async function generatePosterFromThumbnail(submissionId?: string) {
 		if (generatingPoster || uploadingPoster) return;
-		const hasYouTube = isYouTubeVideoId(videoId);
-		const hasVimeo = vimeoId.trim().length > 0;
+		const hasYouTube = !externalOnly && isYouTubeVideoId(videoId);
+		const hasVimeo = !externalOnly && vimeoId.trim().length > 0;
 		const hasManualThumbnail = isUsableImageSource(thumbnailUrl);
 
 		if (!hasYouTube && !hasVimeo && !hasManualThumbnail) {
@@ -798,14 +801,14 @@
 	async function fetchMetadata() {
 		metaFetched = false;
 		metaPartial = false;
-		const source = parseSource(sourceUrl);
+		const source = parsedSource;
 		if (!source) {
 			metaError =
 				'Could not extract a valid source. Paste a YouTube/Vimeo URL or an HLS/Bunny stream URL.';
 			return;
 		}
 
-		if (source.provider === 'hls' || source.provider === 'bunny' || source.provider === 'direct') {
+		if ('streamUrl' in source) {
 			provider = source.provider;
 			externalUrl = source.externalUrl;
 			streamUrl = source.streamUrl;
@@ -819,11 +822,6 @@
 			vimeoThumbFailed = false;
 			metaError = '';
 			metaFetched = true;
-			return;
-		}
-
-		if (!("id" in source)) {
-			metaError = 'Could not extract a valid YouTube or Vimeo video ID from this URL.';
 			return;
 		}
 
@@ -1035,8 +1033,8 @@
 		<p class="jf-label">Admin desk</p>
 		<h1 class="mt-2 text-3xl font-semibold text-white">Add New Film</h1>
 		<p class="mt-2 text-sm text-white/60">
-			Paste a YouTube or Vimeo URL to auto-populate metadata, then review and save. Paste a YouTube
-			playlist URL to create a series instead. You can also paste an HLS/Bunny stream URL for manual entries.
+			Import a YouTube video, Vimeo video or YouTube playlist. For a film hosted elsewhere,
+			choose a stream or link directly to the provider's page.
 		</p>
 	</div>
 
@@ -1061,17 +1059,33 @@
 
 	<!-- Step 1: Source URL -->
 	<div class="jf-surface-soft mt-6 rounded-2xl p-5">
-		<div class="mb-4 text-sm font-medium text-white/80">
-			Step 1 — Paste a YouTube, Vimeo, or playlist URL
-		</div>
+		<fieldset class="mb-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-white/80" disabled={fetchingMeta || fetchingPlaylist}>
+			<legend class="mb-2 font-medium">Film source</legend>
+			<label class="flex items-center gap-2">
+				<input type="radio" name="source_mode" checked={!externalOnly} onchange={() => (sourceMode = 'video')} class="accent-[#e50914]" />
+				Video or playlist
+			</label>
+			<label class="flex items-center gap-2">
+				<input type="radio" name="source_mode" checked={externalOnly} onchange={() => (sourceMode = 'external')} class="accent-[#e50914]" />
+				External link only
+			</label>
+		</fieldset>
 		<div class="flex gap-2">
 			<input
 				type="url"
-				placeholder="YouTube/Vimeo/playlist URL, or HLS/Bunny stream URL"
+				form={externalOnly ? 'film-form' : undefined}
+				name={externalOnly ? 'external_url' : undefined}
+				required={externalOnly}
+				disabled={fetchingMeta || fetchingPlaylist}
+				aria-label={externalOnly ? 'External film URL' : 'Source URL'}
+				placeholder={externalOnly ? 'https://example.com/film' : 'Video, playlist, stream or external film URL'}
 				bind:value={sourceUrl}
-				oninput={() => {
-					const pid = extractPlaylistId(sourceUrl);
-					detectedPlaylistId = pid ?? '';
+				oninput={(event) => {
+					const pid = extractPlaylistId(event.currentTarget.value);
+					playlistId = pid ?? '';
+					metaFetched = false;
+					metaPartial = false;
+					metaError = '';
 					if (!pid) {
 						playlistMeta = null;
 						playlistFetched = false;
@@ -1081,6 +1095,8 @@
 				}}
 				onkeydown={(e) => {
 					if (e.key !== 'Enter') return;
+					e.preventDefault();
+					if (externalOnly) return;
 					if (detectedPlaylistId) fetchPlaylistMetadata();
 					else fetchMetadata();
 				}}
@@ -1095,18 +1111,32 @@
 				>
 					{fetchingPlaylist ? 'Fetching…' : 'Load Playlist'}
 				</button>
-			{:else}
+			{:else if !externalOnly}
 				<button
 					type="button"
 					onclick={fetchMetadata}
 					disabled={fetchingMeta || !sourceUrl.trim()}
 					class="inline-flex items-center justify-center rounded-xl bg-[#e50914] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#ff1a27] disabled:cursor-not-allowed disabled:opacity-50"
 				>
-					{fetchingMeta ? 'Fetching…' : 'Fetch Metadata'}
+					{fetchingMeta ? 'Fetching…' : isStreamSource ? 'Use stream' : 'Fetch Metadata'}
 				</button>
 			{/if}
 		</div>
-	{#if detectedPlaylistId && !playlistFetched && !fetchingPlaylist}
+		{#if externalOnly}
+			<label class="mt-3 block space-y-1.5">
+				<span class="text-xs text-white/60">Provider name</span>
+				<input
+					form="film-form"
+					name="provider"
+					bind:value={externalProvider}
+					placeholder="e.g. The Commons"
+					class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
+				/>
+			</label>
+			<p class="mt-2 text-xs text-white/70">
+				Viewers will open the film on {externalProvider.trim() || 'the external site'}. No stream or video ID will be saved.
+			</p>
+		{:else if detectedPlaylistId && !playlistFetched && !fetchingPlaylist}
 			<p class="mt-2 text-xs text-blue-300">
 				▶ Playlist detected — click "Load Playlist" to preview episodes.
 			</p>
@@ -1117,14 +1147,14 @@
 		{#if playlistError}
 			<p class="mt-2 text-xs text-red-300">{playlistError}</p>
 		{/if}
-		{#if metaPartial}
+		{#if !externalOnly && metaPartial}
 			<p class="mt-2 text-xs text-yellow-300" role="status">
 				YouTube shared basic details. Review the title and channel, then fill in any missing fields.
 			</p>
-		{:else if metaFetched && !metaError}
+		{:else if !externalOnly && metaFetched && !metaError}
 			<p class="mt-2 text-xs text-green-300">✓ Source loaded — review and edit below.</p>
 		{/if}
-		{#if playlistFetched && !playlistError}
+		{#if detectedPlaylistId && playlistFetched && !playlistError}
 			{#if normalizingPlaylist}
 				<p class="mt-2 text-xs text-white/50">Finding creator and athlete credits…</p>
 			{:else}
@@ -1491,7 +1521,7 @@
 
 	<!-- Step 2: Form -->
 	{#if !detectedPlaylistId}
-	<form method="POST" action={`?/save${submissionQuery}`} use:enhance class="mt-6 space-y-5">
+	<form id="film-form" method="POST" action={`?/save${submissionQuery}`} use:enhance class="mt-6 space-y-5">
 		<!-- Title + Slug -->
 		<div class="jf-surface-soft rounded-2xl p-5">
 			<div class="mb-4 text-sm font-medium text-white/80">Basic Info</div>
@@ -1553,48 +1583,53 @@
 
 		<!-- Video / Provider -->
 		<div class="jf-surface-soft rounded-2xl p-5">
-			<div class="mb-4 text-sm font-medium text-white/80">Video Source</div>
+			<div class="mb-4 text-sm font-medium text-white/80">{externalOnly ? 'Film details' : 'Video Source'}</div>
+			<input type="hidden" name="external_only" value={externalOnly ? 'true' : 'false'} />
 			<div class="space-y-4">
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<label class="block space-y-1.5">
-						<span class="text-xs text-white/60">Video ID</span>
-						<input
-							type="text"
-							name="video_id"
-							bind:value={videoId}
-							placeholder="YouTube video ID"
-							class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
-						/>
-					</label>
+					{#if !externalOnly}
+						<label class="block space-y-1.5">
+							<span class="text-xs text-white/60">Video ID</span>
+							<input
+								type="text"
+								name="video_id"
+								bind:value={videoId}
+								placeholder="YouTube video ID"
+								class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
+							/>
+						</label>
 
-					<label class="block space-y-1.5">
-						<span class="text-xs text-white/60">Vimeo ID</span>
-						<input
-							type="text"
-							name="vimeo_id"
-							bind:value={vimeoId}
-							placeholder="Vimeo video ID"
-							class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
-						/>
-					</label>
+						<label class="block space-y-1.5">
+							<span class="text-xs text-white/60">Vimeo ID</span>
+							<input
+								type="text"
+								name="vimeo_id"
+								bind:value={vimeoId}
+								placeholder="Vimeo video ID"
+								class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
+							/>
+						</label>
 
-					<label class="block space-y-1.5 sm:col-span-2">
-						<span class="text-xs text-white/60">Stream URL (HLS/Bunny/direct)</span>
-						<input
-							type="url"
-							name="stream_url"
-							bind:value={streamUrl}
-							oninput={() => {
-								if (!streamUrl.trim()) return;
-								provider = detectStreamProvider(streamUrl);
-								externalUrl = streamUrl.trim();
-								videoId = '';
-								vimeoId = '';
-							}}
-							placeholder="https://iframe.mediadelivery.net/.../playlist.m3u8"
-							class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
-						/>
-					</label>
+						<label class="block space-y-1.5 sm:col-span-2">
+							<span class="text-xs text-white/60">Stream URL (HLS/Bunny/direct)</span>
+							<input
+								type="url"
+								name="stream_url"
+								bind:value={streamUrl}
+								oninput={() => {
+									if (!streamUrl.trim()) return;
+									provider = detectStreamProvider(streamUrl);
+									externalUrl = streamUrl.trim();
+									videoId = '';
+									vimeoId = '';
+								}}
+								placeholder="https://iframe.mediadelivery.net/.../playlist.m3u8"
+								class="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 font-mono text-sm text-white placeholder:text-white/40 focus:border-[#e50914] focus:ring-2 focus:ring-[#e50914]/70 focus:outline-none"
+							/>
+						</label>
+						<input type="hidden" name="external_url" value={externalUrl} />
+						<input type="hidden" name="provider" value={provider} />
+					{/if}
 
 					<label class="block space-y-1.5 sm:col-span-2">
 						<span class="text-xs text-white/60">Duration</span>
@@ -1607,9 +1642,6 @@
 						/>
 					</label>
 				</div>
-
-				<input type="hidden" name="external_url" value={externalUrl} />
-				<input type="hidden" name="provider" value={provider} />
 
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<label class="block space-y-1.5">
@@ -1647,14 +1679,14 @@
 						>
 							Preview unavailable
 						</div>
-					{:else if vimeoThumbUrl && !vimeoThumbFailed}
+					{:else if !externalOnly && vimeoThumbUrl && !vimeoThumbFailed}
 						<img
 							src={vimeoThumbUrl}
 							alt="Vimeo thumbnail preview"
 							class="mb-3 aspect-video w-full max-w-md rounded-lg border border-white/10 object-cover"
 							onerror={() => (vimeoThumbFailed = true)}
 						/>
-					{:else if vimeoThumbUrl && vimeoThumbFailed}
+					{:else if !externalOnly && vimeoThumbUrl && vimeoThumbFailed}
 						<div
 							class="mb-3 flex aspect-video w-full max-w-md items-center justify-center rounded-lg border border-white/10 bg-white/5 text-xs text-white/40"
 						>
@@ -1721,7 +1753,7 @@
 					<button
 						type="button"
 						onclick={() => generatePosterFromThumbnail()}
-						disabled={generatingPoster || uploadingPoster || (!isYouTubeVideoId(videoId) && !vimeoId.trim() && !isUsableImageSource(thumbnailUrl)) || (!slug.trim() && !posterFilename.trim())}
+						disabled={generatingPoster || uploadingPoster || ((externalOnly || (!isYouTubeVideoId(videoId) && !vimeoId.trim())) && !isUsableImageSource(thumbnailUrl)) || (!slug.trim() && !posterFilename.trim())}
 						class="inline-flex items-center justify-center rounded-xl bg-[#e50914] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#ff1a27] disabled:cursor-not-allowed disabled:opacity-40"
 					>
 						{generatingPoster ? 'Generating Poster…' : 'Generate Poster From Thumbnail'}

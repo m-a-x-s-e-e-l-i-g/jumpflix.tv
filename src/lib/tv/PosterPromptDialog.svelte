@@ -12,12 +12,12 @@
 
 	let {
 		title,
-		series = false,
+		source,
 		busy,
 		onGenerate
 	}: {
 		title: string;
-		series?: boolean;
+		source: 'youtube' | 'series' | 'poster';
 		busy: boolean;
 		onGenerate: (prompt: string) => void;
 	} = $props();
@@ -68,8 +68,10 @@
 				>Refresh poster for {title}</DialogTitle
 			>
 			<DialogDescription class="text-sm leading-5 text-slate-300">
-				{#if series}
+				{#if source === 'series'}
 					Use the thumbnail of the first available YouTube episode to generate a new series poster.
+				{:else if source === 'poster'}
+					Generate a new poster using the current artwork as the reference.
 				{:else}
 					Generate a new poster from the YouTube thumbnail.
 				{/if}

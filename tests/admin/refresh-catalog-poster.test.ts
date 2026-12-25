@@ -54,6 +54,49 @@ test('refresh uses the stored video and only saves over the original poster', as
 	assert.deepEqual(result, replacement);
 });
 
+const externalFilm = {
+	slug: 'repentance-2026',
+	video_id: null,
+	thumbnail: 'https://jumpflix-posters.b-cdn.net/images/posters/repentance-2026.webp'
+};
+
+test('a film without YouTube can refresh from its saved artwork without changing playback', async () => {
+	const db = database(async (url, init) => {
+		const { searchParams } = new URL(String(url));
+		assert.equal(searchParams.get('id'), 'eq.363');
+		assert.equal(searchParams.get('type'), 'eq.movie');
+		if (init?.method === 'GET') return Response.json(externalFilm);
+		assert.equal(init?.method, 'PATCH');
+		assert.equal(searchParams.get('video_id'), 'is.null');
+		assert.equal(searchParams.get('thumbnail'), 'eq.' + externalFilm.thumbnail);
+		assert.deepEqual(JSON.parse(String(init.body)), {
+			thumbnail: replacement.posterUrl,
+			blurhash: null
+		});
+		return Response.json({ id: 363 });
+	});
+	const result = await refreshCatalogPoster(db, 363, 'movie', async (input) => {
+		assert.equal(input.slug, externalFilm.slug);
+		assert.equal(input.thumbnailUrl, externalFilm.thumbnail);
+		assert.equal(input.videoId, undefined);
+		return replacement;
+	});
+	assert.deepEqual(result, replacement);
+});
+
+test('missing artwork and third-party pages cannot be used as poster references', async () => {
+	for (const thumbnail of [null, 'https://thecommons.boston/?pop=videos&post_id=12147']) {
+		const db = database(async (_, init) => {
+			assert.equal(init?.method, 'GET');
+			return Response.json({ ...externalFilm, thumbnail });
+		});
+		await assert.rejects(
+			refreshCatalogPoster(db, 363, 'movie', async () => assert.fail('no reference')),
+			/source not found/
+		);
+	}
+});
+
 test('generation failures leave the original intact and stale updates do not report success', async () => {
 	let writes = 0;
 	const db = database(async (_, init) => {

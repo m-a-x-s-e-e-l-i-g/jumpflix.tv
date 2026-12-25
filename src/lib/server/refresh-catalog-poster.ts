@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../supabase/types';
+import { moviePosterSource } from '../movie-poster-source';
 import { isYouTubeVideoId } from '../youtube-thumbnails';
 import { fetchPlaylistItems } from './youtube-playlist.server';
 import { posterRequest, type PosterRequest, type PosterResult } from './poster-jobs';
@@ -36,21 +37,22 @@ export async function refreshCatalogPoster(
 		.single();
 	if (error || !item) throw new Error('Catalog entry not found.');
 
+	const episode = type === 'series' ? await seriesPosterSource(db, mediaId) : null;
+	const episodeVideoId = episode?.playlistId
+		? (await fetchPlaylistItems(episode.playlistId))[0]?.id
+		: episode?.videoId;
 	const source =
-		type === 'series'
-			? await seriesPosterSource(db, mediaId)
-			: { videoId: item.video_id, playlistId: undefined };
-	const videoId = source?.playlistId
-		? (await fetchPlaylistItems(source.playlistId))[0]?.id
-		: source?.videoId;
-	if (!videoId) throw new Error('YouTube source not found.');
-	const input = posterRequest.parse({ slug: item.slug, videoId });
+		type === 'movie'
+			? moviePosterSource(item.video_id, item.thumbnail)
+			: episodeVideoId && { videoId: episodeVideoId };
+	if (!source) throw new Error('Poster source not found.');
+	const input = posterRequest.parse({ slug: item.slug, ...source });
 	const result = await generate(input);
 
 	// Don't replace a poster or video another admin changed while generation ran.
 	if (type === 'series') {
 		const latest = await seriesPosterSource(db, mediaId);
-		if (latest?.videoId !== source?.videoId || latest?.playlistId !== source?.playlistId) {
+		if (latest?.videoId !== episode?.videoId || latest?.playlistId !== episode?.playlistId) {
 			throw new Error('The first episode changed during generation.');
 		}
 	}
@@ -60,7 +62,10 @@ export async function refreshCatalogPoster(
 		.eq('id', mediaId)
 		.eq('type', type)
 		.eq('slug', item.slug);
-	if (type === 'movie') update.eq('video_id', videoId);
+	if (type === 'movie') {
+		if (item.video_id === null) update.is('video_id', null);
+		else update.eq('video_id', item.video_id);
+	}
 	const current =
 		item.thumbnail === null ? update.is('thumbnail', null) : update.eq('thumbnail', item.thumbnail);
 	const saved = await current.select('id').single();

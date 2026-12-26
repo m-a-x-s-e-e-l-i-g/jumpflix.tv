@@ -18,7 +18,9 @@ test('desktop availability probe accepts HEAD without a login', async () => {
 });
 
 test('browser visits explain how to sign in and invalid callbacks stay on the site', async () => {
-	assert.equal((await GET(event())).status, 200);
+	const direct = await GET(event());
+	assert.equal(direct.status, 200);
+	assert.equal(direct.headers.get('X-Jumpflix-Desktop'), 'pkce-v1');
 	const invalid = await GET(event('?code=abc&port=51312'));
 	assert.equal(invalid.status, 400);
 	assert.equal(invalid.headers.get('location'), null);

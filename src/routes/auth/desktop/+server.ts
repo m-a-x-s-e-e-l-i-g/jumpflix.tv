@@ -1,18 +1,15 @@
 import type { RequestHandler } from './$types';
 import { desktopReturnUrl } from '$lib/server/desktop-auth';
 
+// Netlify can serve HEAD from the GET response. Both clients require this marker.
 const headers = {
+	'X-Jumpflix-Desktop': 'pkce-v1',
 	'Cache-Control': 'no-store',
 	'Referrer-Policy': 'no-referrer',
 	'X-Robots-Tag': 'noindex'
 };
 
-// Both desktop clients check this header before offering Google sign-in.
-export const HEAD: RequestHandler = () =>
-	new Response(null, {
-		status: 204,
-		headers: { ...headers, 'X-Jumpflix-Desktop': 'pkce-v1' }
-	});
+export const HEAD: RequestHandler = () => new Response(null, { status: 204, headers });
 
 export const GET: RequestHandler = ({ url }) => {
 	if (!url.search) {

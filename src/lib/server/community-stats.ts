@@ -1,3 +1,4 @@
+import { statsPages } from './stats-pages';
 import { loadPublicFundingData } from '$lib/server/funding';
 import { createSupabaseServiceClient } from '$lib/server/supabaseClient';
 import { calculateUserXp } from '$lib/xp';
@@ -18,6 +19,7 @@ export async function communityStats() {
 		media_id: string;
 		media_type: string;
 		percent_watched: number | null;
+		is_watched: boolean;
 	};
 
 	type EnrichedTopWatchedRow = TopWatchedRpcRow & {
@@ -54,29 +56,19 @@ export async function communityStats() {
 		return null;
 	}
 
-	const [overviewRes, activityRes, ratingsDistRes, topWatchHistoryRes, topContributorsRes] =
-		await Promise.all([
+	const [overviewRes, activityRes, ratingsDistRes, topWatchHistoryRes,
+		ratingsByUserRes, reviewsByUserRes, suggestionsByUserRes] = await Promise.all([
 		supabase.rpc('admin_stats_overview'),
 		supabase.rpc('admin_watch_activity', { days: 30 }),
 		supabase.rpc('admin_ratings_distribution'),
-		supabase
-			.from('watch_history')
-			.select('user_id, media_id, media_type, percent_watched')
-			.eq('status', 'active'),
-		(supabase as any)
-			.from('watch_history')
-			.select('user_id')
-			.eq('status', 'active')
-			.eq('is_watched', true)
-	]);
-	const [ratingsByUserRes, reviewsByUserRes, suggestionsByUserRes] = await Promise.all([
-		(supabase as any).from('ratings').select('user_id'),
-		(supabase as any).from('reviews').select('user_id'),
-		(supabase as any)
-			.from('content_suggestions')
-			.select('created_by, xp_units')
-			.eq('status', 'approved')
-			.not('created_by', 'is', null)
+		statsPages((from, to) => supabase.from('watch_history')
+			.select('user_id, media_id, media_type, percent_watched, is_watched')
+			.eq('status', 'active').order('user_id').order('media_id').range(from, to)),
+		statsPages((from, to) => supabase.from('ratings').select('user_id').order('id').range(from, to)),
+		statsPages((from, to) => (supabase as any).from('reviews').select('user_id').order('id').range(from, to)),
+		statsPages((from, to) => (supabase as any).from('content_suggestions')
+			.select('created_by, xp_units').eq('status', 'approved').not('created_by', 'is', null)
+			.order('id').range(from, to))
 	]);
 	const funding = await loadPublicFundingData();
 
@@ -84,7 +76,6 @@ export async function communityStats() {
 		overviewRes.error,
 		activityRes.error,
 		ratingsDistRes.error,
-		topContributorsRes.error,
 		ratingsByUserRes.error,
 		reviewsByUserRes.error,
 		suggestionsByUserRes.error
@@ -390,8 +381,8 @@ export async function communityStats() {
 	};
 
 	const watchedCounts = new Map<string, number>();
-	for (const row of (topContributorsRes.data as Array<{ user_id: unknown }> | null) ?? []) {
-		incrementUserCount(watchedCounts, row.user_id);
+	for (const row of watchHistoryRows) {
+		if (row.is_watched) incrementUserCount(watchedCounts, row.user_id);
 	}
 
 	const ratingsCounts = new Map<string, number>();

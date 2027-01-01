@@ -1,6 +1,6 @@
 {
 	"schemaVersion": 1,
-	"generatedAt": "2026-12-01T05:27:31.277Z",
+	"generatedAt": "2027-01-01T05:20:46.807Z",
 	"titles": [
 		{
 			"id": 1,
@@ -1716,13 +1716,13 @@
 			"year": 2024,
 			"duration": "10m",
 			"creators": [
-				"Geo Bartolucci",
+				"Giorgio Bartolucci",
 				"Pasta Moves",
 				"Lorenzo d'Albertas",
 				"Monica Del Piano"
 			],
 			"athletes": [
-				"Geo Bartolucci"
+				"Giorgio Bartolucci"
 			],
 			"facets": {
 				"type": "session",
@@ -3082,7 +3082,7 @@
 			"type": "movie",
 			"title": "Thyme & Roses",
 			"url": "https://www.jumpflix.tv/movie/thyme-roses-2025",
-			"access": "paid",
+			"access": "free",
 			"year": 2025,
 			"duration": "15m",
 			"creators": [
@@ -3474,7 +3474,7 @@
 			"duration": "9m",
 			"creators": [
 				"Lorenzo d'Albertas",
-				"Geo Bartolucci",
+				"Giorgio Bartolucci",
 				"Safier Elzinga",
 				"Christopher Picciriello",
 				"Andrea Monforti",
@@ -4503,13 +4503,13 @@
 			"year": 2023,
 			"duration": "12m",
 			"creators": [
-				"Geo Bartolucci",
+				"Giorgio Bartolucci",
 				"Pasta Moves",
 				"Lorenzo d'Albertas",
 				"Monica Del Piano"
 			],
 			"athletes": [
-				"Geo Bartolucci"
+				"Giorgio Bartolucci"
 			],
 			"facets": {
 				"type": "session",
@@ -4708,11 +4708,11 @@
 			"duration": "1h",
 			"creators": [
 				"The Commons",
-				"Joshua Cavalier"
+				"Joshua Chen Cavalier"
 			],
 			"athletes": [
 				"Bryce Clarke",
-				"Joshua Cavalier"
+				"Joshua Chen Cavalier"
 			],
 			"facets": {
 				"type": "documentary",
@@ -7643,11 +7643,11 @@
 			"year": 2026,
 			"duration": "3m",
 			"creators": [
-				"Geo Bartolucci",
+				"Giorgio Bartolucci",
 				"The Commons Boston"
 			],
 			"athletes": [
-				"Geo Bartolucci"
+				"Giorgio Bartolucci"
 			],
 			"facets": {
 				"type": "session",
@@ -8770,7 +8770,7 @@
 				"Yoko Blunck"
 			],
 			"athletes": [
-				"Geo Bartolucci",
+				"Giorgio Bartolucci",
 				"Tobias Roest",
 				"Remon Lammertijn",
 				"Nico Vanhole",
@@ -10690,7 +10690,7 @@
 			"duration": "28m",
 			"creators": [
 				"PASTAMOVES",
-				"Lorenzo d' Albertas",
+				"Lorenzo d'Albertas",
 				"Nils Bätscher",
 				"Giorgio Bartolucci",
 				"Hector Gost Godoy",
@@ -10708,7 +10708,7 @@
 				"Artiom Negru",
 				"Natalia Parra Gomez",
 				"Giacomo Regazzi",
-				"Lorenzo d' Albertas",
+				"Lorenzo d'Albertas",
 				"Gabriele Guzzetti",
 				"Luca Spanö",
 				"Monica Del Piano",
@@ -10743,6 +10743,885 @@
 			],
 			"athletes": [
 				"Calum Chatwin"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 340,
+			"slug": "searching-for-the-flow-2025",
+			"type": "movie",
+			"title": "Searching for the Flow",
+			"url": "https://www.jumpflix.tv/movie/searching-for-the-flow-2025",
+			"access": "free",
+			"year": 2025,
+			"duration": "9m",
+			"creators": [
+				"Parkour Flow Canada",
+				"Cédric Le Floch",
+				"Jean Trudelle",
+				"Mathis St-Onge",
+				"Edward Faucher"
+			],
+			"athletes": [
+				"Cédric Le Floch",
+				"Jean Trudelle",
+				"Mathis St-Onge"
+			],
+			"facets": {
+				"type": "session",
+				"focus": null,
+				"movement": [
+					"flow",
+					"style"
+				],
+				"environment": "street",
+				"production": "produced",
+				"presentation": "standard",
+				"medium": "live-action"
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 341,
+			"slug": "remember-that-when-ur-sober-2025",
+			"type": "movie",
+			"title": "Remember That When Ur Sober",
+			"url": "https://www.jumpflix.tv/movie/remember-that-when-ur-sober-2025",
+			"access": "free",
+			"year": 2025,
+			"duration": "19m",
+			"creators": [
+				"The Commons Boston",
+				"Cian fuk.mov"
+			],
+			"athletes": [
+				"joseph_2wavyy",
+				"Cian fuk.mov",
+				"spence_thegoat",
+				"chasehejt",
+				"forrestcusin_",
+				"emamiguel.pk",
+				"Laine Cammarata",
+				"pyr04pk",
+				"crrrissspyyy",
+				"everythingisaspot",
+				"Eleanor Holford",
+				"Wenxin Yang",
+				"Joshua Chen Cavalier",
+				"Adam Echa",
+				"Simon Lewien",
+				"Kody Priest",
+				"Jake Migliorato",
+				"Allison Lind",
+				"finnevanz",
+				"Sei Asakura"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 342,
+			"slug": "xi-parkour-salamanca-2026",
+			"type": "movie",
+			"title": "XI // Parkour Salamanca",
+			"url": "https://www.jumpflix.tv/movie/xi-parkour-salamanca-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "4m",
+			"creators": [
+				"Juanjo González (blackcat2066)"
+			],
+			"athletes": [
+				"Juanjo González (blackcat2066)"
+			],
+			"facets": {
+				"type": "session",
+				"focus": null,
+				"movement": [
+					"flow"
+				],
+				"environment": "street",
+				"production": null,
+				"presentation": "standard",
+				"medium": "live-action"
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 343,
+			"slug": "the-beauty-of-movement-2015",
+			"type": "movie",
+			"title": "The Beauty Of Movement",
+			"url": "https://www.jumpflix.tv/movie/the-beauty-of-movement-2015",
+			"access": "free",
+			"year": 2015,
+			"duration": "10m",
+			"creators": [
+				"IcompilationTV",
+				"Soeren Fischer",
+				"Sven Ziese",
+				"Pat Pataman Pertz"
+			],
+			"athletes": [
+				"The Flying Steps",
+				"Elvis Jung",
+				"Mathis Landwehr",
+				"Pat Pataman Pertz",
+				"Kai Fung Rieck",
+				"Raphael Hillebrand",
+				"B-Boy Punisher"
+			],
+			"facets": {
+				"type": "documentary",
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": "produced",
+				"presentation": "standard",
+				"medium": "live-action"
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 344,
+			"slug": "jannis-schauer-2019-2019",
+			"type": "movie",
+			"title": "Jannis Schauer 2019",
+			"url": "https://www.jumpflix.tv/movie/jannis-schauer-2019-2019",
+			"access": "free",
+			"year": 2019,
+			"duration": "5m",
+			"creators": [
+				"Jannis Schauer"
+			],
+			"athletes": [
+				"Jannis Schauer"
+			],
+			"facets": {
+				"type": "session",
+				"focus": "showreel",
+				"movement": [],
+				"environment": "street",
+				"production": null,
+				"presentation": "standard",
+				"medium": "live-action"
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 345,
+			"slug": "neon-cage-2025",
+			"type": "movie",
+			"title": "Neon Cage",
+			"url": "https://www.jumpflix.tv/movie/neon-cage-2025",
+			"access": "free",
+			"year": 2025,
+			"duration": "6m",
+			"creators": [
+				"kentatsuboi_"
+			],
+			"athletes": [
+				"kentatsuboi_"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 346,
+			"slug": "detachment-2024",
+			"type": "movie",
+			"title": "DETACHMENT",
+			"url": "https://www.jumpflix.tv/movie/detachment-2024",
+			"access": "free",
+			"year": 2024,
+			"duration": "6m",
+			"creators": [
+				"kentatsuboi_"
+			],
+			"athletes": [
+				"kentatsuboi_"
+			],
+			"facets": {
+				"type": "session",
+				"focus": null,
+				"movement": [],
+				"environment": "street",
+				"production": null,
+				"presentation": "standard",
+				"medium": "live-action"
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 347,
+			"slug": "shinmen-takezo-2025",
+			"type": "movie",
+			"title": "Shinmen Takezo",
+			"url": "https://www.jumpflix.tv/movie/shinmen-takezo-2025",
+			"access": "free",
+			"year": 2025,
+			"duration": "7m",
+			"creators": [
+				"Nathanael Trier"
+			],
+			"athletes": [
+				"Nathanael Trier"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 348,
+			"slug": "video-2025",
+			"type": "movie",
+			"title": "VidEO?",
+			"url": "https://www.jumpflix.tv/movie/video-2025",
+			"access": "free",
+			"year": 2025,
+			"duration": "21m",
+			"creators": [
+				"Schiller",
+				"Hugo Hohmann"
+			],
+			"athletes": [
+				"Nils Haag",
+				"Elmo Nüßlein",
+				"Paul Hellebrandt",
+				"Hugo Hohmann"
+			],
+			"facets": {
+				"type": "session",
+				"focus": null,
+				"movement": [],
+				"environment": "street",
+				"production": null,
+				"presentation": "standard",
+				"medium": "live-action"
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 349,
+			"slug": "2k24-night-street-parkour-2025",
+			"type": "movie",
+			"title": "2k24 Night Street Parkour",
+			"url": "https://www.jumpflix.tv/movie/2k24-night-street-parkour-2025",
+			"access": "free",
+			"year": 2025,
+			"duration": "4m",
+			"creators": [
+				"DOUBLE SIDE BOY 匠"
+			],
+			"athletes": [
+				"DOUBLE SIDE BOY 匠"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 350,
+			"slug": "chase-armitage-2011-student-of-movement-2011",
+			"type": "movie",
+			"title": "Chase Armitage 2011 (Student Of Movement)",
+			"url": "https://www.jumpflix.tv/movie/chase-armitage-2011-student-of-movement-2011",
+			"access": "free",
+			"year": 2011,
+			"duration": "4m",
+			"creators": [
+				"3runTube",
+				"3RUN Media ltd",
+				"Chase Armitage"
+			],
+			"athletes": [
+				"Chase Armitage"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 351,
+			"slug": "delyan-dido-dimitrov-2011-2011",
+			"type": "movie",
+			"title": "Delyan Dido Dimitrov 2011",
+			"url": "https://www.jumpflix.tv/movie/delyan-dido-dimitrov-2011-2011",
+			"access": "free",
+			"year": 2011,
+			"duration": "4m",
+			"creators": [
+				"Delyan Dido Dimitrov"
+			],
+			"athletes": [
+				"Delyan Dido Dimitrov"
+			],
+			"facets": {
+				"type": "session",
+				"focus": "showreel",
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": "standard",
+				"medium": "live-action"
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 352,
+			"slug": "sweet-and-salty-2026",
+			"type": "movie",
+			"title": "Sweet & Salty",
+			"url": "https://www.jumpflix.tv/movie/sweet-and-salty-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "5m",
+			"creators": [
+				"Jake Randazzo"
+			],
+			"athletes": [
+				"Josh Dohy",
+				"Dominic di Tommaso"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 353,
+			"slug": "northern-sole-2026",
+			"type": "movie",
+			"title": "Northern Sole",
+			"url": "https://www.jumpflix.tv/movie/northern-sole-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "22m",
+			"creators": [
+				"Breach",
+				"Adam Dore",
+				"Sean Cornforth",
+				"Ollie Dale",
+				"Chris Harrison",
+				"Lewis Hayes",
+				"Chris Ilabaca",
+				"James Harkness",
+				"Josh Evans",
+				"Chris Bould",
+				"Harry Robson",
+				"Liam Norbury",
+				"Matthew Murphy",
+				"Sam Hunter",
+				"Jazz McCready",
+				"Bart Kurzydlo",
+				"Tay Ashforth",
+				"Scott Jenkinson",
+				"Tom Whelan",
+				"Sean Newsham",
+				"Elise Bickley",
+				"Fyrish Newton",
+				"Mochila Design"
+			],
+			"athletes": [
+				"Sean Cornforth",
+				"Nathan Chapman",
+				"Adam Dore",
+				"Tom Whelan",
+				"Fyrish Newton",
+				"Alex Potts",
+				"Dan Calvert",
+				"Sean Newsham",
+				"Scott Jenkinson",
+				"Elise Bickley",
+				"Javad Mirghalami",
+				"Alfie Cousins",
+				"Mark Riley",
+				"Leland Vaughan",
+				"David Nelmes"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 354,
+			"slug": "host-2026",
+			"type": "movie",
+			"title": "HØST",
+			"url": "https://www.jumpflix.tv/movie/host-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "10m",
+			"creators": [
+				"HAFNIUM"
+			],
+			"athletes": [],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 355,
+			"slug": "lil-gizmo-2026",
+			"type": "movie",
+			"title": "Lil Gizmo",
+			"url": "https://www.jumpflix.tv/movie/lil-gizmo-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "9m",
+			"creators": [
+				"diehallehamburg"
+			],
+			"athletes": [],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 356,
+			"slug": "dont-do-it-2011",
+			"type": "movie",
+			"title": "Don't do it",
+			"url": "https://www.jumpflix.tv/movie/dont-do-it-2011",
+			"access": "free",
+			"year": 2011,
+			"duration": "2m",
+			"creators": [
+				"BAITYK"
+			],
+			"athletes": [
+				"BAITYK"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 357,
+			"slug": "dimitris-dk-kyrsanidis-2015",
+			"type": "movie",
+			"title": "Dimitris Dk' Kyrsanidis",
+			"url": "https://www.jumpflix.tv/movie/dimitris-dk-kyrsanidis-2015",
+			"access": "free",
+			"year": 2015,
+			"duration": "5m",
+			"creators": [
+				"Dimitris DK' Kyrsanidis",
+				"Valo Sabadze",
+				"Nick Partoglou",
+				"Nikos Karapetsas",
+				"Geo",
+				"Aleks",
+				"Γιουλιάν",
+				"Teo Mitropoulos",
+				"Team Jiyo",
+				"KRAP"
+			],
+			"athletes": [
+				"Dimitris DK' Kyrsanidis"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 358,
+			"slug": "rage-cage-2026",
+			"type": "movie",
+			"title": "Rage Cage",
+			"url": "https://www.jumpflix.tv/movie/rage-cage-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "9m",
+			"creators": [
+				"Unbefugt",
+				"Jocke Jordan"
+			],
+			"athletes": [
+				"Felix Madel",
+				"Jocke Jordan",
+				"Julius Mayer",
+				"Justin Kirschner",
+				"Matteo Räsch",
+				"Matteo Baumgärtner",
+				"Leo Havemann",
+				"Omar",
+				"Lasse Fischer"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 359,
+			"slug": "sprout-2025",
+			"type": "movie",
+			"title": "SPROUT",
+			"url": "https://www.jumpflix.tv/movie/sprout-2025",
+			"access": "free",
+			"year": 2025,
+			"duration": "3m",
+			"creators": [
+				"OEDWAI"
+			],
+			"athletes": [
+				"Tim Laukens"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 360,
+			"slug": "yessir-2026",
+			"type": "movie",
+			"title": "YESSIR",
+			"url": "https://www.jumpflix.tv/movie/yessir-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "4m",
+			"creators": [
+				"Roland Hannigan"
+			],
+			"athletes": [
+				"Parker Zebell"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [
+					"big-sends",
+					"style"
+				],
+				"environment": "street",
+				"production": "casual",
+				"presentation": "standard",
+				"medium": "live-action"
+			},
+			"contentWarnings": [
+				"strong-language"
+			]
+		},
+		{
+			"id": 361,
+			"slug": "road-2-50-2026",
+			"type": "series",
+			"title": "Road 2-50",
+			"url": "https://www.jumpflix.tv/series/road-2-50-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": null,
+			"creators": [
+				"Cédric Le Floch"
+			],
+			"athletes": [
+				"Cédric Le Floch"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [
+					"flow",
+					"style"
+				],
+				"environment": "street",
+				"production": "produced",
+				"presentation": null,
+				"medium": "live-action"
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 362,
+			"slug": "pending-2026",
+			"type": "movie",
+			"title": "PENDING...",
+			"url": "https://www.jumpflix.tv/movie/pending-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "7m",
+			"creators": [
+				"AMBRAS",
+				"Jarne Hens",
+				"Robbe Baeyens",
+				"Remon Lammertijn",
+				"Bo Verhelst",
+				"Joey Evers",
+				"Kobe Tanghe",
+				"Dries Vernaillen",
+				"Jonas Paredaens",
+				"Seppe Van De Walle",
+				"Mathias Brouns",
+				"SPRINGSTOF Parkour"
+			],
+			"athletes": [
+				"Adrien Laurent",
+				"Joey Evers",
+				"Remon Lammertijn",
+				"Robbe Baeyens",
+				"Nath Vinio"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 363,
+			"slug": "repentance-2026",
+			"type": "movie",
+			"title": "Repentance",
+			"url": "https://www.jumpflix.tv/movie/repentance-2026",
+			"access": "paid",
+			"year": 2026,
+			"duration": null,
+			"creators": [
+				"Giorgio Bartolucci",
+				"The Commons"
+			],
+			"athletes": [
+				"Giorgio Bartolucci"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 364,
+			"slug": "weather-report-2026",
+			"type": "movie",
+			"title": "WEATHER REPORT",
+			"url": "https://www.jumpflix.tv/movie/weather-report-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "16m",
+			"creators": [
+				"Helle",
+				"Taavi Salonen",
+				"Teemu Nättinen"
+			],
+			"athletes": [
+				"Panda Ilen",
+				"Topias Elg",
+				"Severi Kalaja",
+				"Julle Kallio",
+				"Tia Liukkonen  Teemu Nättinen",
+				"Julius Brander",
+				"Miklas Kuoppala",
+				"Johan \"Jose\" Heikkala",
+				"Taavi Salonen",
+				"Riku Naskali",
+				"Jussi Tiilikainen",
+				"Petteri Pesonen",
+				"Martti"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 365,
+			"slug": "frames-2025",
+			"type": "movie",
+			"title": "FRAMES",
+			"url": "https://www.jumpflix.tv/movie/frames-2025",
+			"access": "free",
+			"year": 2025,
+			"duration": "6m",
+			"creators": [
+				"HELLE",
+				"Joonas Purastie"
+			],
+			"athletes": [
+				"Iida Laiho",
+				"Sanni Vesterinen",
+				"Louisa Chang"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 366,
+			"slug": "capital-2024",
+			"type": "movie",
+			"title": "CAPITAL",
+			"url": "https://www.jumpflix.tv/movie/capital-2024",
+			"access": "free",
+			"year": 2024,
+			"duration": "12m",
+			"creators": [
+				"HELLE",
+				"Valtteri Luoma-aho",
+				"Mikael \"Wessu\" Westerlund"
+			],
+			"athletes": [
+				"Julius Brander",
+				"Samu Gråsten",
+				"Panda Ilén",
+				"Severi Kalaja",
+				"Valtteri Luoma-aho",
+				"Viljam Mikkelson",
+				"Petteri Pesonen",
+				"Taavi Salonen",
+				"Julius Tamminen",
+				"Sanni Vesterinen",
+				"Mikael \"Wessu\" Westerlund"
+			],
+			"facets": {
+				"type": null,
+				"focus": null,
+				"movement": [],
+				"environment": null,
+				"production": null,
+				"presentation": null,
+				"medium": null
+			},
+			"contentWarnings": []
+		},
+		{
+			"id": 367,
+			"slug": "double-legged-2026",
+			"type": "movie",
+			"title": "Double Legged",
+			"url": "https://www.jumpflix.tv/movie/double-legged-2026",
+			"access": "free",
+			"year": 2026,
+			"duration": "4m",
+			"creators": [
+				"The Commons Boston",
+				"Wesley Yoshida"
+			],
+			"athletes": [
+				"Wesley Yoshida"
 			],
 			"facets": {
 				"type": null,
@@ -10928,6 +11807,12 @@
 		{
 			"id": 38,
 			"seriesId": 312,
+			"number": 1,
+			"name": null
+		},
+		{
+			"id": 39,
+			"seriesId": 361,
 			"number": 1,
 			"name": null
 		}
@@ -12915,6 +13800,22 @@
 			"number": 10,
 			"title": "no title 10 - Matthias Mayer Parkour",
 			"url": "https://www.jumpflix.tv/series/no-title-2024/seasons/1/episodes/10",
+			"duration": null
+		},
+		{
+			"id": 254,
+			"seasonId": 39,
+			"number": 1,
+			"title": "Road 2-50 • 4849 (Episode 1)",
+			"url": "https://www.jumpflix.tv/series/road-2-50-2026/seasons/1/episodes/1",
+			"duration": null
+		},
+		{
+			"id": 255,
+			"seasonId": 39,
+			"number": 2,
+			"title": "Road 2-50 • 4849 (Episode 2)",
+			"url": "https://www.jumpflix.tv/series/road-2-50-2026/seasons/1/episodes/2",
 			"duration": null
 		}
 	]
